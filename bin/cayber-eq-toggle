@@ -14,12 +14,43 @@
 FLAG="$HOME/.cache/cayber-eq/disabled"
 BIN="$HOME/.local/bin/cayber-eq"
 LAUNCHER="${CAYBER_EQ_LAUNCHER:-$HOME/Desktop/CayberEQ.desktop}"
+SETTINGS_LAUNCHER="${CAYBER_EQ_SETTINGS_LAUNCHER:-$(dirname "$LAUNCHER")/CayberEQ Settings.desktop}"
 ICON_ON="$HOME/.local/share/icons/hicolor/128x128/apps/cayber-eq-on.png"
 ICON_OFF="$HOME/.local/share/icons/hicolor/128x128/apps/cayber-eq-off.png"
+ICON_SETTINGS="$HOME/.local/share/icons/hicolor/128x128/apps/cayber-eq-settings.png"
 
 mkdir -p "$(dirname "$FLAG")"
 
 running() { pgrep -f '^python3 .*/cayber-eq$' >/dev/null; }
+
+notify() {
+    [ -n "${CAYBER_EQ_QUIET:-}" ] && return 0
+    notify-send -i "$1" "CayberEQ" "$2" 2>/dev/null || true
+}
+
+write_settings_launcher() {
+    # tombol pengaturan hanya ada saat equalizer ON
+    local icon="$ICON_SETTINGS"
+    [ -f "$icon" ] || icon="preferences-system"
+    cat > "$SETTINGS_LAUNCHER" <<EOF
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=EQ Settings
+Comment=Atur tampilan dan warna CayberEQ
+Exec=$HOME/.local/bin/cayber-eq-settings
+Icon=$icon
+Terminal=false
+Categories=AudioVideo;Settings;
+StartupNotify=false
+EOF
+    chmod +x "$SETTINGS_LAUNCHER"
+    gio set "$SETTINGS_LAUNCHER" metadata::trusted true >/dev/null 2>&1 || true
+}
+
+remove_settings_launcher() {
+    rm -f "$SETTINGS_LAUNCHER"
+}
 
 write_launcher() {
     local state="$1" name icon comment
@@ -28,11 +59,13 @@ write_launcher() {
         icon="$ICON_ON"
         [ -f "$icon" ] || icon="view-media-equalizer"
         comment="Klik untuk mematikan equalizer"
+        write_settings_launcher
     else
         name="CayberEQ OFF"
         icon="$ICON_OFF"
         [ -f "$icon" ] || icon="audio-volume-muted"
         comment="Klik untuk menyalakan equalizer"
+        remove_settings_launcher
     fi
     cat > "$LAUNCHER" <<EOF
 [Desktop Entry]
@@ -68,13 +101,13 @@ case "${1:-toggle}" in
     on)
         start_eq
         write_launcher on
-        notify-send -i "$ICON_ON" "CayberEQ" "Equalizer dinyalakan" 2>/dev/null
+        notify "$ICON_ON" "Equalizer dinyalakan"
         echo "CayberEQ: ON"
         ;;
     off)
         stop_eq
         write_launcher off
-        notify-send -i "$ICON_OFF" "CayberEQ" "Equalizer dimatikan" 2>/dev/null
+        notify "$ICON_OFF" "Equalizer dimatikan"
         echo "CayberEQ: OFF"
         ;;
     restart)
@@ -82,6 +115,7 @@ case "${1:-toggle}" in
         pkill -f '^python3 .*/cayber-eq$' 2>/dev/null
         for _ in 1 2 3 4 5; do running || break; sleep 0.2; done
         if [ -f "$FLAG" ]; then
+            write_launcher off
             echo "CayberEQ: config disimpan (status OFF)"
         else
             nohup "$BIN" >/dev/null 2>&1 &
@@ -101,12 +135,12 @@ case "${1:-toggle}" in
         if running; then
             stop_eq
             write_launcher off
-            notify-send -i "$ICON_OFF" "CayberEQ" "Equalizer dimatikan" 2>/dev/null
+            notify "$ICON_OFF" "Equalizer dimatikan"
             echo "CayberEQ: OFF"
         else
             start_eq
             write_launcher on
-            notify-send -i "$ICON_ON" "CayberEQ" "Equalizer dinyalakan" 2>/dev/null
+            notify "$ICON_ON" "Equalizer dinyalakan"
             echo "CayberEQ: ON"
         fi
         ;;

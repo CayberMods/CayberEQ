@@ -50,12 +50,13 @@ rm -f  "$BIN_DIR/cayber-eq" \
 rm -rf "$LIB_DIR"
 
 echo "  - menghapus ikon & menu aplikasi"
-rm -f "$ICON_DIR/cayber-eq-on.png" "$ICON_DIR/cayber-eq-off.png"
+rm -f "$ICON_DIR/cayber-eq-on.png" "$ICON_DIR/cayber-eq-off.png" \
+      "$ICON_DIR/cayber-eq-settings.png"
 rm -f "$APPS_DIR/cayber-eq-settings.desktop"
 
 echo "  - menghapus autostart & tombol desktop"
 rm -f "$AUTOSTART_DIR/cayber-eq.desktop"
-rm -f "$DESKTOP_DIR/CayberEQ.desktop"
+rm -f "$DESKTOP_DIR/CayberEQ.desktop" "$DESKTOP_DIR/CayberEQ Settings.desktop"
 
 if [ "$PURGE" = 1 ]; then
     echo "  - menghapus config & cache"

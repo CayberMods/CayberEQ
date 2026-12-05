@@ -46,6 +46,7 @@ berubah, memakai `parec` + FFT numpy + cairo, sehingga di laptop hemat daya
 - 🖥️ **Full-width** di dasar layar, otomatis menyesuaikan resolusi
 - 🖱️ **Klik tembus** — tidak menghalangi ikon desktop / dock di bawahnya
 - 🔘 **Tombol ON/OFF di desktop** — status tersimpan, ikut saat login
+- ⚙️ **Tombol Settings otomatis** — muncul saat equalizer ON, hilang saat OFF
 - 🎛️ **GUI pengaturan** (`cayber-eq-settings`) — atur bar, tinggi, warna, sensitivitas
 - 🎨 **6 preset warna** + color picker bebas
 - 🚀 **Installer satu perintah** + autostart otomatis
@@ -80,8 +81,9 @@ Installer akan:
 3. membuat config di `~/.config/cayber-eq/config.conf`,
 4. mendaftarkan autostart (`~/.config/autostart/cayber-eq.desktop`),
 5. membuat tombol **CayberEQ ON/OFF** di desktop,
-6. menambahkan menu **CayberEQ Settings**,
-7. langsung menjalankan equalizer.
+6. menambahkan tombol **EQ Settings** (muncul selama equalizer ON),
+7. menambahkan menu **CayberEQ Settings**,
+8. langsung menjalankan equalizer.
 
 Opsi lain:
 
@@ -97,8 +99,11 @@ Opsi lain:
 
 Klik ikon **CayberEQ ON/OFF** di desktop:
 
-- **ON** (bar ungu menyala) → equalizer jalan
-- **OFF** (bar abu-abu) → equalizer berhenti, dan **tidak** menyala saat login
+- **ON** (bar ungu menyala) → equalizer jalan, dan tombol **EQ Settings** muncul
+- **OFF** (bar abu-abu) → equalizer berhenti, tombol **EQ Settings** hilang,
+  dan **tidak** menyala saat login
+
+Jadi desktop tetap bersih saat equalizer mati — hanya ada satu tombol.
 
 ### GUI pengaturan
 

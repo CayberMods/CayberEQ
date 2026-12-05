@@ -131,6 +131,7 @@ install_files() {
 
     install -m 644 "$SRC/assets/icon-on.png"  "$ICON_DIR/cayber-eq-on.png"
     install -m 644 "$SRC/assets/icon-off.png" "$ICON_DIR/cayber-eq-off.png"
+    install -m 644 "$SRC/assets/icon-settings.png" "$ICON_DIR/cayber-eq-settings.png"
     ok "ikon aplikasi"
 
     cat > "$APPS_DIR/cayber-eq-settings.desktop" <<EOF
@@ -139,7 +140,7 @@ Type=Application
 Name=CayberEQ Settings
 Comment=Atur tampilan equalizer desktop
 Exec=$BIN_DIR/cayber-eq-settings
-Icon=$ICON_DIR/cayber-eq-on.png
+Icon=$ICON_DIR/cayber-eq-settings.png
 Terminal=false
 Categories=AudioVideo;Settings;
 Keywords=equalizer;audio;spectrum;caybereq;
@@ -209,7 +210,7 @@ write_autostart() {
 Type=Application
 Name=CayberEQ
 Comment=Equalizer desktop ringan
-Exec=sh -c 'sleep 15; [ -f "\$HOME/.cache/cayber-eq/disabled" ] || exec "$BIN_DIR/cayber-eq"'
+Exec=sh -c 'sleep 15; [ -f "\$HOME/.cache/cayber-eq/disabled" ] || exec env CAYBER_EQ_QUIET=1 "$BIN_DIR/cayber-eq-toggle" on'
 Icon=$ICON_DIR/cayber-eq-on.png
 Terminal=false
 X-GNOME-Autostart-enabled=true
