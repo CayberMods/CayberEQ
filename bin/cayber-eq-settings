@@ -38,6 +38,10 @@ CFG = _load_config_module()
 
 HOME = os.path.expanduser('~')
 TOGGLE = os.path.join(HOME, '.local', 'bin', 'cayber-eq-toggle')
+DSP = os.path.join(HOME, '.local', 'bin', 'cayber-eq-dsp')
+if not os.path.isfile(DSP):
+    DSP = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                       'cayber-eq-dsp')
 ICON_ON = os.path.join(HOME, '.local/share/icons/hicolor/128x128/apps',
                        'cayber-eq-on.png')
 
@@ -136,7 +140,8 @@ def set_autostart(enabled):
                     'Name=CayberEQ\n'
                     'Comment=Equalizer desktop ringan\n'
                     'Exec=sh -c \'sleep 15; [ -f "$HOME/.cache/cayber-eq/'
-                    'disabled" ] || exec "$HOME/.local/bin/cayber-eq"\'\n'
+                    'disabled" ] || exec "$HOME/.local/bin/cayber-eq-toggle"'
+                    ' on\'\n'
                     'Icon=view-media-equalizer\n'
                     'Terminal=false\n'
                     'X-GNOME-Autostart-enabled=true\n'
@@ -152,10 +157,14 @@ def set_autostart(enabled):
 
 class Settings(Gtk.Window):
     def __init__(self):
-        super().__init__(title='CayberEQ — Pengaturan Equalizer')
+        super().__init__(title='CayberEQ — Visualizer & Equalizer')
         self.cfg = CFG.load_config()
         self.widgets = {}
         self.rows = {}
+        self.eq_scales = {}
+        self.eq_value_labels = {}
+        self._updating_preset = False
+        self._custom_index = len(CFG.EQ_PRESETS)
 
         self.set_default_size(720, 700)
         self.set_position(Gtk.WindowPosition.CENTER)
@@ -189,7 +198,7 @@ class Settings(Gtk.Window):
         t1 = Gtk.Label()
         t1.set_markup('<span size="large"><b>CayberEQ</b></span>')
         t1.set_xalign(0)
-        t2 = Gtk.Label(label='Equalizer desktop ringan — by CayberMods')
+        t2 = Gtk.Label(label='Visualizer + equalizer DSP — by CayberMods')
         t2.get_style_context().add_class('dim')
         t2.set_xalign(0)
         titles.pack_start(t1, False, False, 0)
@@ -220,6 +229,118 @@ class Settings(Gtk.Window):
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         scroll.add(content)
+
+        # -------------------------------------------------------------- mode
+        frame, grid = self.make_frame('Mode')
+        content.pack_start(frame, False, False, 0)
+
+        mode_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.mode_visual = Gtk.RadioButton.new_with_label(
+            None, 'Visualizer spektrum (ringan)')
+        self.mode_eq = Gtk.RadioButton.new_with_label_from_widget(
+            self.mode_visual, 'Equalizer DSP (PipeWire filter-chain)')
+        mode_box.pack_start(self.mode_visual, False, False, 0)
+        mode_box.pack_start(self.mode_eq, False, False, 0)
+        self.add_row(grid, 'Mode aktif', mode_box,
+                     'Visualizer hanya menggambar bar; DSP benar-benar '
+                     'mengubah suara.')
+        self.mode_eq.connect('toggled', self.on_mode_changed)
+
+        hint = Gtk.Label(
+            label='Mode DSP memakai filter-chain 10 band. Semua audio yang '
+                  'menuju output utama akan melewati equalizer.')
+        hint.get_style_context().add_class('dim')
+        hint.set_xalign(0)
+        hint.set_line_wrap(True)
+        hint.set_max_width_chars(72)
+        grid.attach(hint, 0, self._next_row(grid), 2, 1)
+
+        self.eq_visual_check = Gtk.CheckButton(
+            label='Tampilkan visualizer juga saat mode EQ')
+        self.eq_visual_check.set_active(bool(self.cfg.get('EQ_VISUAL', 1)))
+        self.eq_visual_check.set_tooltip_text(
+            'Matikan kalau ingin menghemat CPU saat memakai DSP.')
+        self.add_row(grid, 'Visualizer', self.eq_visual_check, None)
+
+        if self.cfg.get('MODE') == 'eq':
+            self.mode_eq.set_active(True)
+        else:
+            self.mode_visual.set_active(True)
+
+        # ------------------------------------------------------ equalizer DSP
+        self.eq_frame, eq_grid = self.make_frame('Equalizer DSP (10 band)')
+        content.pack_start(self.eq_frame, False, False, 0)
+
+        self.add_slider(
+            eq_grid, 'Preamp (dB)', 'PREAMP',
+            CFG.EQ_PREAMP_MIN, CFG.EQ_PREAMP_MAX, 0.5, 1,
+            'Turunkan preamp kalau bass/treble dinaikkan supaya tidak '
+            'clipping.')
+
+        self.eq_preset = Gtk.ComboBoxText()
+        for name in CFG.EQ_PRESETS:
+            self.eq_preset.append_text(name)
+        self.eq_preset.append_text('Custom')
+        self.add_row(eq_grid, 'Preset EQ', self.eq_preset,
+                     'Preset cepat; geser slider untuk mode Custom.')
+        self.eq_preset.connect('changed', self.on_eq_preset)
+
+        bands_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        bands_box.set_homogeneous(True)
+        gains = CFG.eq_gains(self.cfg)
+        for freq, gain in zip(CFG.EQ_BANDS, gains):
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            freq_label = Gtk.Label(label=self._freq_label(freq))
+            freq_label.get_style_context().add_class('dim')
+            adj = Gtk.Adjustment(
+                value=float(gain), lower=CFG.EQ_GAIN_MIN,
+                upper=CFG.EQ_GAIN_MAX, step_increment=0.5,
+                page_increment=1.0)
+            scale = Gtk.Scale(orientation=Gtk.Orientation.VERTICAL,
+                              adjustment=adj)
+            scale.set_draw_value(False)
+            scale.set_size_request(30, 140)
+            scale.add_mark(0.0, Gtk.PositionType.RIGHT, None)
+            scale.set_tooltip_text('%s Hz' % self._freq_label(freq))
+            value_label = Gtk.Label(label='%+.1f' % gain)
+            value_label.get_style_context().add_class('dim')
+            scale.connect('value-changed', self.on_eq_band_changed, freq)
+            col.pack_start(freq_label, False, False, 0)
+            col.pack_start(scale, True, True, 0)
+            col.pack_start(value_label, False, False, 0)
+            bands_box.pack_start(col, True, True, 0)
+            self.eq_scales[freq] = scale
+            self.eq_value_labels[freq] = value_label
+
+        eq_grid.attach(bands_box, 0, self._next_row(eq_grid), 2, 1)
+
+        eq_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_flat = Gtk.Button(label='Reset flat')
+        btn_flat.connect('clicked', self.on_eq_flat)
+        btn_target = Gtk.Button(label='Deteksi ulang output')
+        btn_target.set_tooltip_text(
+            'Pakai setelah mengganti output (HDMI, headphone, Bluetooth).')
+        btn_target.connect('clicked', self.on_eq_refresh_target)
+        eq_actions.pack_start(btn_flat, False, False, 0)
+        eq_actions.pack_start(btn_target, False, False, 0)
+        eq_grid.attach(eq_actions, 0, self._next_row(eq_grid), 2, 1)
+
+        self.target_label = Gtk.Label(label='Output: (memeriksa...)')
+        self.target_label.get_style_context().add_class('dim')
+        self.target_label.set_xalign(0)
+        self.target_label.set_line_wrap(True)
+        eq_grid.attach(self.target_label, 0, self._next_row(eq_grid), 2, 1)
+        self.update_target_label()
+
+        current_gains = tuple(round(g, 2) for g in CFG.eq_gains(self.cfg))
+        preset_index = self._custom_index
+        for i, name in enumerate(CFG.EQ_PRESETS):
+            if tuple(round(g, 2) for g in CFG.EQ_PRESETS[name]) == current_gains:
+                preset_index = i
+                break
+        self._updating_preset = True
+        self.eq_preset.set_active(preset_index)
+        self._updating_preset = False
 
         # ---------------------------------------------------------- tampilan
         frame, grid = self.make_frame('Tampilan')
@@ -322,6 +443,74 @@ class Settings(Gtk.Window):
 
         self.update_sensitivity()
 
+    # ------------------------------------------------------ mode & EQ DSP
+    @staticmethod
+    def _freq_label(freq):
+        return ('%dk' % (freq // 1000)) if freq >= 1000 else str(freq)
+
+    def on_mode_changed(self, *_):
+        if not hasattr(self, 'eq_frame'):
+            return
+        is_eq = self.mode_eq.get_active()
+        self.eq_frame.set_sensitive(is_eq)
+        self.eq_visual_check.set_sensitive(is_eq)
+
+    def on_eq_band_changed(self, scale, freq):
+        self.eq_value_labels[freq].set_text('%+.1f' % scale.get_value())
+        if not self._updating_preset:
+            self.eq_preset.set_active(self._custom_index)
+
+    def on_eq_preset(self, combo):
+        if self._updating_preset:
+            return
+        name = combo.get_active_text()
+        if name not in CFG.EQ_PRESETS:
+            return
+        gains = CFG.eq_preset(name)
+        self._updating_preset = True
+        try:
+            for freq, gain in zip(CFG.EQ_BANDS, gains):
+                self.eq_scales[freq].set_value(gain)
+            # headroom otomatis untuk gain positif
+            self.widgets['PREAMP'][2].set_value(-max(0.0, max(gains)))
+        finally:
+            self._updating_preset = False
+
+    def on_eq_flat(self, *_):
+        self._updating_preset = True
+        try:
+            for freq in CFG.EQ_BANDS:
+                self.eq_scales[freq].set_value(0.0)
+            self.widgets['PREAMP'][2].set_value(0.0)
+            self.eq_preset.set_active(0)
+        finally:
+            self._updating_preset = False
+
+    def on_eq_refresh_target(self, *_):
+        try:
+            subprocess.run([DSP, 'reset-target'], timeout=3,
+                           stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+        self.update_target_label()
+        if eq_running():
+            restart_eq()
+
+    def update_target_label(self):
+        target = ''
+        try:
+            out = subprocess.run([DSP, 'target'], capture_output=True,
+                                 text=True, timeout=3)
+            if out.returncode == 0:
+                target = out.stdout.strip()
+        except Exception:
+            pass
+        if target:
+            self.target_label.set_text('Output: ' + target)
+        else:
+            self.target_label.set_text('Output: (belum terdeteksi)')
+
     # ------------------------------------------------------------- helpers
     def make_frame(self, title):
         frame = Gtk.Frame(label=title)
@@ -404,13 +593,21 @@ class Settings(Gtk.Window):
                            ('Y', not stick)):
             for w in self.rows[key]:
                 w.set_sensitive(state)
+        if hasattr(self, 'eq_frame'):
+            is_eq = self.mode_eq.get_active()
+            self.eq_frame.set_sensitive(is_eq)
+            self.eq_visual_check.set_sensitive(is_eq)
 
     def update_status(self):
         running = eq_running()
+        mode = self.cfg.get('MODE', 'visual')
+        if running:
+            text = '● Berjalan' + (' · DSP' if mode == 'eq' else '')
+        else:
+            text = '● Mati'
         self.status_label.set_markup(
             '<span foreground="%s">%s</span>'
-            % ('#7CE38B' if running else '#FF6B6B',
-               '● Berjalan' if running else '● Mati'))
+            % ('#7CE38B' if running else '#FF6B6B', text))
         if self.status_switch.get_active() != running:
             self._updating = True
             self.status_switch.set_active(running)
@@ -441,15 +638,25 @@ class Settings(Gtk.Window):
         return rgba
 
     def on_default(self, *_):
-        for key, value in CFG.DEFAULTS.items():
-            if key == 'OPACITY':
-                self.widgets['OPACITY_PCT'][2].set_value(value * 100)
-            elif key in self.widgets:
-                widget = self.widgets[key]
-                if isinstance(widget, Gtk.CheckButton):
-                    widget.set_active(bool(value))
-                else:
-                    widget[2].set_value(float(value))
+        self._updating_preset = True
+        try:
+            for key, value in CFG.DEFAULTS.items():
+                if key == 'OPACITY':
+                    self.widgets['OPACITY_PCT'][2].set_value(value * 100)
+                elif key in self.widgets:
+                    widget = self.widgets[key]
+                    if isinstance(widget, Gtk.CheckButton):
+                        widget.set_active(bool(value))
+                    else:
+                        widget[2].set_value(float(value))
+            self.mode_visual.set_active(True)
+            self.eq_visual_check.set_active(True)
+            for freq in CFG.EQ_BANDS:
+                self.eq_scales[freq].set_value(
+                    CFG.DEFAULTS['EQ_GAIN_%d' % freq])
+            self.eq_preset.set_active(0)
+        finally:
+            self._updating_preset = False
         self.color_bot.set_rgba(self._rgba(CFG.DEFAULTS['COLOR_BOTTOM']))
         self.color_top.set_rgba(self._rgba(CFG.DEFAULTS['COLOR_TOP']))
         self.preset.set_active(0)
@@ -476,6 +683,11 @@ class Settings(Gtk.Window):
                                               rgba_bot.blue))
         cfg['COLOR_TOP'] = CFG.rgb_to_hex((rgba_top.red, rgba_top.green,
                                            rgba_top.blue))
+        cfg['MODE'] = 'eq' if self.mode_eq.get_active() else 'visual'
+        cfg['EQ_VISUAL'] = 1 if self.eq_visual_check.get_active() else 0
+        cfg['PREAMP'] = self.widgets['PREAMP'][2].get_value()
+        for freq in CFG.EQ_BANDS:
+            cfg['EQ_GAIN_%d' % freq] = self.eq_scales[freq].get_value()
         return cfg
 
     def on_apply(self, *_):

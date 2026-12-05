@@ -16,6 +16,23 @@ import os
 CONFIG_DIR = os.path.expanduser('~/.config/cayber-eq')
 CONFIG_PATH = os.path.join(CONFIG_DIR, 'config.conf')
 
+# ------------------------------------------------------- equalizer (DSP) --
+EQ_BANDS = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
+EQ_Q = 1.4
+EQ_GAIN_MIN = -12.0
+EQ_GAIN_MAX = 12.0
+EQ_PREAMP_MIN = -24.0
+EQ_PREAMP_MAX = 0.0
+
+EQ_PRESETS = {
+    'Flat':      (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+    'Bass Boost': (6.0, 5.0, 4.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+    'Vocal':     (-2.0, -1.0, 0.0, 2.0, 4.0, 4.0, 3.0, 1.0, 0.0, 0.0),
+    'Treble':    (0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0, 4.0, 5.0, 5.0),
+    'V-Shape':   (5.0, 4.0, 2.0, 0.0, -2.0, -2.0, 0.0, 2.0, 4.0, 5.0),
+    'Loudness':  (4.0, 3.0, 1.0, 0.0, -1.0, -1.0, 0.0, 1.0, 3.0, 4.0),
+}
+
 # ---------------------------------------------------------------- defaults --
 DEFAULTS = {
     # --- tampilan ---
@@ -41,12 +58,24 @@ DEFAULTS = {
     # --- perilaku ---
     'FULL_WIDTH':     1,         # 1 = otomatis selebar layar (abaikan WIDTH/X)
     'STICK_BOTTOM':   1,         # 1 = otomatis mentok dasar layar (abaikan Y)
+
+    # --- mode ---
+    'MODE':           'visual',  # visual | eq
+    'EQ_VISUAL':      1,         # tampilkan visualizer juga saat mode eq
+
+    # --- equalizer DSP ---
+    'PREAMP':         -3.0,      # dB, headroom supaya tidak clipping
 }
 
+for _freq in EQ_BANDS:
+    DEFAULTS['EQ_GAIN_%d' % _freq] = 0.0
+del _freq
+
 INT_KEYS = {'BARS', 'WIDTH', 'HEIGHT', 'X', 'Y', 'FPS',
-            'FULL_WIDTH', 'STICK_BOTTOM'}
-FLOAT_KEYS = {'GAP', 'MIN_HEIGHT', 'OPACITY', 'SENSITIVITY',
-              'FREQ_MIN', 'FREQ_MAX'}
+            'FULL_WIDTH', 'STICK_BOTTOM', 'EQ_VISUAL'}
+FLOAT_KEYS = ({'GAP', 'MIN_HEIGHT', 'OPACITY', 'SENSITIVITY',
+               'FREQ_MIN', 'FREQ_MAX', 'PREAMP'}
+              | {'EQ_GAIN_%d' % f for f in EQ_BANDS})
 COLOR_KEYS = {'COLOR_BOTTOM', 'COLOR_TOP'}
 
 PRESETS = {
@@ -108,6 +137,9 @@ def screen_geometry():
 
 def _coerce(key, raw):
     raw = raw.strip()
+    if key == 'MODE':
+        val = raw.lower()
+        return val if val in ('visual', 'eq') else DEFAULTS['MODE']
     if key in INT_KEYS:
         try:
             return int(float(raw))
@@ -154,12 +186,15 @@ def save_config(cfg, path=None):
     merged.update({k: v for k, v in cfg.items() if k in DEFAULTS})
 
     groups = [
+        ('Mode', ['MODE', 'EQ_VISUAL']),
         ('Tampilan', ['BARS', 'GAP', 'WIDTH', 'HEIGHT', 'X', 'Y',
                       'MIN_HEIGHT', 'OPACITY']),
         ('Animasi & sensitivitas', ['FPS', 'SENSITIVITY', 'FREQ_MIN',
                                     'FREQ_MAX']),
         ('Warna', ['COLOR_BOTTOM', 'COLOR_TOP']),
         ('Perilaku', ['FULL_WIDTH', 'STICK_BOTTOM']),
+        ('Equalizer (DSP)', ['PREAMP']
+         + ['EQ_GAIN_%d' % f for f in EQ_BANDS]),
     ]
     lines = ['# CayberEQ configuration',
              '# Dibuat otomatis oleh installer / GUI pengaturan.',
@@ -198,6 +233,24 @@ def cli_value(cfg, key):
     if isinstance(val, float):
         return ('%.2f' % val).rstrip('0').rstrip('.')
     return str(val)
+
+
+# ------------------------------------------------------- equalizer helpers --
+def eq_gains(cfg):
+    """Ambil gain 10 band dari config sebagai list float."""
+    return [float(cfg.get('EQ_GAIN_%d' % f, 0.0)) for f in EQ_BANDS]
+
+
+def set_eq_gains(cfg, gains):
+    """Tulis gain 10 band ke dict config."""
+    for freq, gain in zip(EQ_BANDS, gains):
+        cfg['EQ_GAIN_%d' % freq] = float(gain)
+    return cfg
+
+
+def eq_preset(name):
+    """Gain untuk preset EQ, atau flat kalau nama tidak dikenal."""
+    return list(EQ_PRESETS.get(name, (0.0,) * len(EQ_BANDS)))
 
 
 if __name__ == '__main__':

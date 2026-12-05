@@ -69,12 +69,12 @@ def main():
     cr.set_font_size(27)
     cr.set_source_rgb(0.80, 0.78, 0.86)
     cr.move_to(tx + 4, ty + 56)
-    cr.show_text('Equalizer desktop super ringan  ·  parec + FFT + cairo')
+    cr.show_text('Visualizer ringan  +  equalizer DSP 10 band')
 
     cr.set_font_size(21)
     cr.set_source_rgba(0.60, 0.58, 0.68, 1)
     cr.move_to(tx + 4, ty + 92)
-    cr.show_text('cocok untuk laptop kentang  ·  CPU ~3-5%')
+    cr.show_text('PipeWire filter-chain  ·  cocok untuk laptop kentang')
 
     cr.set_font_size(20)
     cr.set_source_rgba(1.0, 0.31, 0.85, 0.95)

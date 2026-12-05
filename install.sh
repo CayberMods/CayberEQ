@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 #  CayberEQ - installer otomatis
-#  Equalizer desktop super ringan (parec + FFT + GTK3/cairo)
+#  Visualizer spektrum + equalizer DSP (PipeWire filter-chain)
 #
 #  Pemakaian:
 #     ./install.sh              # instal + langsung jalankan
@@ -21,6 +21,9 @@ CFG_FILE="$CFG_DIR/config.conf"
 ICON_DIR="$HOME/.local/share/icons/hicolor/128x128/apps"
 APPS_DIR="$HOME/.local/share/applications"
 AUTOSTART_DIR="$HOME/.config/autostart"
+SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
+DSP_SERVICE="$SYSTEMD_USER_DIR/cayber-eq-dsp.service"
+PIPEWIRE_BIN="$(command -v pipewire 2>/dev/null || echo /usr/bin/pipewire)"
 DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
 
 ASSUME_YES=0
@@ -67,7 +70,7 @@ banner() {
     say "${C_P}${C_B} / /   / __ \`/ / / / / / __ \\/ _ \\/ __/ / / / / /${C_R}"
     say "${C_P}${C_B}/ /___/ /_/ / /_/ / /_/ / /_/ /  __/ /___/ /_/ / ${C_R}"
     say "${C_P}${C_B}\\____/\\__,_/\\__, /\\__,_/_.___/\\___/_____/\\___/  ${C_R}"
-    say "${C_P}${C_B}            /____/   equalizer desktop ringan${C_R}"
+    say "${C_P}${C_B}            /____/   visualizer + equalizer DSP${C_R}"
     say "${C_D}                     by CayberMods${C_R}"
     say ""
 }
@@ -104,6 +107,13 @@ check_deps() {
         missing_apt+=("pulseaudio-utils")
     fi
 
+    if command -v pipewire >/dev/null 2>&1; then
+        ok "pipewire ($(pipewire --version 2>/dev/null | tail -1))"
+    else
+        warn "pipewire belum ada (wajib untuk mode DSP)"
+        missing_apt+=("pipewire")
+    fi
+
     if [ ${#missing_apt[@]} -gt 0 ]; then
         say ""
         say "  Paket yang perlu dipasang: ${C_Y}${missing_apt[*]}${C_R}"
@@ -121,13 +131,43 @@ check_deps() {
 install_files() {
     say ""
     say "${C_B}[2/6]${C_R} Menyalin program..."
-    mkdir -p "$BIN_DIR" "$LIB_DIR" "$ICON_DIR" "$APPS_DIR" "$AUTOSTART_DIR" "$CFG_DIR"
+    mkdir -p "$BIN_DIR" "$LIB_DIR" "$ICON_DIR" "$APPS_DIR" "$AUTOSTART_DIR" \
+             "$CFG_DIR" "$SYSTEMD_USER_DIR"
+
+    # hentikan layanan DSP versi lama sebelum biner diganti
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --user stop cayber-eq-dsp.service >/dev/null 2>&1 || true
+    fi
 
     install -m 755 "$SRC/bin/cayber-eq"          "$BIN_DIR/cayber-eq"
     install -m 755 "$SRC/bin/cayber-eq-toggle"   "$BIN_DIR/cayber-eq-toggle"
     install -m 755 "$SRC/bin/cayber-eq-settings" "$BIN_DIR/cayber-eq-settings"
+    install -m 755 "$SRC/bin/cayber-eq-dsp"      "$BIN_DIR/cayber-eq-dsp"
     install -m 644 "$SRC/lib/cayber_eq_config.py" "$LIB_DIR/cayber_eq_config.py"
-    ok "~/.local/bin/cayber-eq{,-toggle,-settings}"
+    ok "~/.local/bin/cayber-eq{,-toggle,-settings,-dsp}"
+
+    # --- layanan systemd user untuk filter-chain DSP ---
+    cat > "$DSP_SERVICE" <<EOF
+[Unit]
+Description=CayberEQ DSP (PipeWire filter-chain)
+After=pipewire.service wireplumber.service
+Wants=pipewire.service
+
+[Service]
+Type=simple
+Environment=PIPEWIRE_CONFIG_DIR=$CFG_DIR
+ExecStart=$PIPEWIRE_BIN -c filter-chain.conf
+Restart=no
+
+[Install]
+WantedBy=default.target
+EOF
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --user daemon-reload >/dev/null 2>&1 || true
+        ok "layanan user: cayber-eq-dsp.service"
+    else
+        warn "systemctl tidak ada - DSP akan dijalankan manual oleh toggle"
+    fi
 
     install -m 644 "$SRC/assets/icon-on.png"  "$ICON_DIR/cayber-eq-on.png"
     install -m 644 "$SRC/assets/icon-off.png" "$ICON_DIR/cayber-eq-off.png"
@@ -138,7 +178,7 @@ install_files() {
 [Desktop Entry]
 Type=Application
 Name=CayberEQ Settings
-Comment=Atur tampilan equalizer desktop
+Comment=Atur visualizer dan equalizer DSP
 Exec=$BIN_DIR/cayber-eq-settings
 Icon=$ICON_DIR/cayber-eq-settings.png
 Terminal=false
@@ -197,6 +237,23 @@ COLOR_TOP=#FF4FD8
 # --- Perilaku ---
 FULL_WIDTH=1
 STICK_BOTTOM=1
+
+# --- Mode ---
+MODE=visual
+EQ_VISUAL=1
+
+# --- Equalizer DSP (10 band) ---
+PREAMP=-3
+EQ_GAIN_31=0
+EQ_GAIN_62=0
+EQ_GAIN_125=0
+EQ_GAIN_250=0
+EQ_GAIN_500=0
+EQ_GAIN_1000=0
+EQ_GAIN_2000=0
+EQ_GAIN_4000=0
+EQ_GAIN_8000=0
+EQ_GAIN_16000=0
 EOF
     ok "config baru: $CFG_FILE (layar ${w}x${h})"
 }
@@ -260,10 +317,13 @@ start_now() {
     sleep 0.5
     CAYBER_EQ_LAUNCHER="$DESKTOP_DIR/CayberEQ.desktop" "$BIN_DIR/cayber-eq-toggle" on >/dev/null 2>&1 || true
     sleep 1
-    if pgrep -f '^python3 .*/cayber-eq$' >/dev/null; then
-        ok "equalizer berjalan"
+    local mode
+    mode="$(sed -n 's/^MODE=//p' "$CFG_FILE" 2>/dev/null | tail -n1)"
+    [ -n "$mode" ] || mode=visual
+    if [ "$("$BIN_DIR/cayber-eq-toggle" status 2>/dev/null)" = "ON" ]; then
+        ok "CayberEQ berjalan (mode: $mode)"
     else
-        warn "gagal start otomatis - coba jalankan: cayber-eq &"
+        warn "gagal start otomatis - coba: cayber-eq-toggle on"
     fi
 }
 
@@ -276,7 +336,12 @@ summary() {
     say "  ${C_B}Terminal${C_R}         : cayber-eq-toggle [on|off|toggle|restart|status]"
     say "  ${C_B}Config${C_R}           : $CFG_FILE"
     say ""
-    say "  ${C_D}Autostart aktif - setelah login equalizer menyala sendiri."
+    say "  ${C_B}Dua mode${C_R}:"
+    say "    ${C_P}Visualizer${C_R}     - spektrum ringan, tidak mengubah suara."
+    say "    ${C_P}Equalizer DSP${C_R}  - 10 band sungguhan lewat PipeWire filter-chain."
+    say "    Pilih di CayberEQ Settings > Mode."
+    say ""
+    say "  ${C_D}Autostart aktif - setelah login CayberEQ menyala sendiri."
     say "  Kalau tombol dibiarkan OFF, saat login tetap OFF.${C_R}"
     say ""
 }

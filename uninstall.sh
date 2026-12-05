@@ -15,6 +15,9 @@ CFG_DIR="$HOME/.config/cayber-eq"
 ICON_DIR="$HOME/.local/share/icons/hicolor/128x128/apps"
 APPS_DIR="$HOME/.local/share/applications"
 AUTOSTART_DIR="$HOME/.config/autostart"
+SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
+DSP_SERVICE="$SYSTEMD_USER_DIR/cayber-eq-dsp.service"
+EQ_SINK="cayber_eq_sink"
 DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
 
 PURGE=0
@@ -43,10 +46,28 @@ ask "Hapus CayberEQ dari sistem?" || { echo "Dibatalkan."; exit 0; }
 echo "  - menghentikan proses"
 pkill -f '^python3 .*/cayber-eq$' 2>/dev/null || true
 
+echo "  - mengembalikan output audio & menghentikan DSP"
+if [ -x "$BIN_DIR/cayber-eq-dsp" ]; then
+    "$BIN_DIR/cayber-eq-dsp" restore >/dev/null 2>&1 || true
+elif [ "$(pactl get-default-sink 2>/dev/null)" = "$EQ_SINK" ]; then
+    saved="$(sed -n 's/^TARGET=//p' "$CFG_DIR/eq-saved" 2>/dev/null | tail -n1)"
+    [ -n "$saved" ] && pactl set-default-sink "$saved" >/dev/null 2>&1 || true
+fi
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user disable --now cayber-eq-dsp.service >/dev/null 2>&1 || true
+fi
+[ -f "$HOME/.cache/cayber-eq/dsp.pid" ] && \
+    kill "$(cat "$HOME/.cache/cayber-eq/dsp.pid" 2>/dev/null)" >/dev/null 2>&1 || true
+
 echo "  - menghapus file program"
 rm -f  "$BIN_DIR/cayber-eq" \
        "$BIN_DIR/cayber-eq-toggle" \
-       "$BIN_DIR/cayber-eq-settings"
+       "$BIN_DIR/cayber-eq-settings" \
+       "$BIN_DIR/cayber-eq-dsp"
+rm -f  "$DSP_SERVICE"
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+fi
 rm -rf "$LIB_DIR"
 
 echo "  - menghapus ikon & menu aplikasi"
@@ -57,6 +78,9 @@ rm -f "$APPS_DIR/cayber-eq-settings.desktop"
 echo "  - menghapus autostart & tombol desktop"
 rm -f "$AUTOSTART_DIR/cayber-eq.desktop"
 rm -f "$DESKTOP_DIR/CayberEQ.desktop" "$DESKTOP_DIR/CayberEQ Settings.desktop"
+
+# file DSP yang di-generate selalu dihapus (bukan config pilihan user)
+rm -f "$CFG_DIR/filter-chain.conf" "$CFG_DIR/eq-target" "$CFG_DIR/eq-saved"
 
 if [ "$PURGE" = 1 ]; then
     echo "  - menghapus config & cache"

@@ -1,5 +1,10 @@
 #!/bin/bash
-# CayberEQ - tombol on/off equalizer + launcher desktop
+# CayberEQ - tombol on/off + launcher desktop
+#
+# Dua mode (dibaca dari ~/.config/cayber-eq/config.conf):
+#   MODE=visual  -> visualizer spektrum (ringan)
+#   MODE=eq      -> equalizer DSP via PipeWire filter-chain
+#                   (visualizer ikut tampil kalau EQ_VISUAL=1)
 #
 # Pemakaian:
 #   cayber-eq-toggle            # toggle (on <-> off)
@@ -9,27 +14,235 @@
 #   cayber-eq-toggle status
 #
 # Status "off" disimpan di ~/.cache/cayber-eq/disabled supaya saat login
-# equalizer tidak menyala sendiri.
+# tidak menyala sendiri.
+
+set -u
 
 FLAG="$HOME/.cache/cayber-eq/disabled"
 BIN="$HOME/.local/bin/cayber-eq"
+DSP_BIN="$HOME/.local/bin/cayber-eq-dsp"
+CFG_DIR="$HOME/.config/cayber-eq"
+CFG_FILE="$CFG_DIR/config.conf"
+DSP_SERVICE="cayber-eq-dsp.service"
+DSP_PID_FILE="$HOME/.cache/cayber-eq/dsp.pid"
+SAVED_FILE="$CFG_DIR/eq-saved"
+EQ_SINK="cayber_eq_sink"
+
 LAUNCHER="${CAYBER_EQ_LAUNCHER:-$HOME/Desktop/CayberEQ.desktop}"
 SETTINGS_LAUNCHER="${CAYBER_EQ_SETTINGS_LAUNCHER:-$(dirname "$LAUNCHER")/CayberEQ Settings.desktop}"
 ICON_ON="$HOME/.local/share/icons/hicolor/128x128/apps/cayber-eq-on.png"
 ICON_OFF="$HOME/.local/share/icons/hicolor/128x128/apps/cayber-eq-off.png"
 ICON_SETTINGS="$HOME/.local/share/icons/hicolor/128x128/apps/cayber-eq-settings.png"
 
-mkdir -p "$(dirname "$FLAG")"
+mkdir -p "$(dirname "$FLAG")" "$CFG_DIR"
 
-running() { pgrep -f '^python3 .*/cayber-eq$' >/dev/null; }
+cfg_get() {
+    local key="$1" def="${2:-}" val
+    val="$(sed -n "s/^${key}=//p" "$CFG_FILE" 2>/dev/null | tail -n1)"
+    [ -n "$val" ] || val="$def"
+    printf '%s' "$val"
+}
+
+MODE="$(cfg_get MODE visual)"
+EQ_VISUAL="$(cfg_get EQ_VISUAL 1)"
+case "$MODE" in eq|visual) ;; *) MODE=visual ;; esac
+case "$EQ_VISUAL" in 0|1) ;; *) EQ_VISUAL=1 ;; esac
+
+running() { pgrep -f '^python3 .*/cayber-eq$' >/dev/null 2>&1; }
 
 notify() {
     [ -n "${CAYBER_EQ_QUIET:-}" ] && return 0
     notify-send -i "$1" "CayberEQ" "$2" 2>/dev/null || true
 }
 
+sink_id() {
+    pactl list short sinks 2>/dev/null \
+        | awk -F'\t' -v n="$1" '$2==n{print $1; exit}'
+}
+
+sink_volume() {
+    pactl get-sink-volume "$1" 2>/dev/null | grep -oE '[0-9]+%' | head -n1
+}
+
+sink_mute() {
+    pactl get-sink-mute "$1" 2>/dev/null | awk '{print $2}'
+}
+
+wait_sink() {
+    local i
+    for i in $(seq 1 40); do
+        [ -n "$(sink_id "$EQ_SINK")" ] && return 0
+        sleep 0.1
+    done
+    return 1
+}
+
+move_streams() {
+    local from_id="$1" to_name="$2" id
+    [ -n "$from_id" ] || return 0
+    pactl list short sink-inputs 2>/dev/null \
+        | awk -F'\t' -v sid="$from_id" '$2==sid{print $1}' \
+        | while read -r id; do
+            [ -n "$id" ] && pactl move-sink-input "$id" "$to_name" \
+                >/dev/null 2>&1 || true
+        done
+}
+
+dsp_active() {
+    if command -v systemctl >/dev/null 2>&1 \
+        && systemctl --user is-active --quiet "$DSP_SERVICE" 2>/dev/null; then
+        return 0
+    fi
+    [ -f "$DSP_PID_FILE" ] \
+        && kill -0 "$(cat "$DSP_PID_FILE" 2>/dev/null)" 2>/dev/null
+}
+
+dsp_start() {
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --user start "$DSP_SERVICE" 2>/dev/null && return 0
+    fi
+    PIPEWIRE_CONFIG_DIR="$CFG_DIR" nohup pipewire -c filter-chain.conf \
+        >/dev/null 2>&1 &
+    echo $! > "$DSP_PID_FILE"
+}
+
+dsp_stop() {
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --user stop "$DSP_SERVICE" 2>/dev/null || true
+    fi
+    if [ -f "$DSP_PID_FILE" ]; then
+        kill "$(cat "$DSP_PID_FILE" 2>/dev/null)" 2>/dev/null || true
+        rm -f "$DSP_PID_FILE"
+    fi
+}
+
+save_state() {
+    printf 'TARGET=%s\nVOLUME=%s\nMUTE=%s\n' "$1" "$2" "$3" > "$SAVED_FILE"
+}
+
+saved_get() {
+    sed -n "s/^${1}=//p" "$SAVED_FILE" 2>/dev/null | tail -n1
+}
+
+start_visual() {
+    nohup "$BIN" >/dev/null 2>&1 &
+    sleep 1
+}
+
+stop_visual() {
+    pkill -f '^python3 .*/cayber-eq$' 2>/dev/null
+    for _ in 1 2 3 4 5; do running || break; sleep 0.2; done
+    running && pkill -9 -f '^python3 .*/cayber-eq$' 2>/dev/null
+}
+
+start_dsp() {
+    local target hw_id eq_id hw_vol hw_mute
+    [ -x "$DSP_BIN" ] || return 1
+    "$DSP_BIN" generate >/dev/null 2>&1 || return 1
+    target="$("$DSP_BIN" target 2>/dev/null)" || true
+    [ -n "$target" ] || return 1
+
+    dsp_start || return 1
+    if ! wait_sink; then
+        dsp_stop
+        return 1
+    fi
+
+    hw_id="$(sink_id "$target")"
+    eq_id="$(sink_id "$EQ_SINK")"
+    hw_vol="$(sink_volume "$target")"
+    hw_mute="$(sink_mute "$target")"
+    [ -n "$hw_vol" ] || hw_vol=100%
+    [ -n "$hw_mute" ] || hw_mute=no
+
+    save_state "$target" "$hw_vol" "$hw_mute"
+
+    # stream yang sedang main di hardware ikut masuk ke sink EQ
+    move_streams "$hw_id" "$EQ_SINK"
+
+    # hardware jadi ceiling 100%; volume dipindah ke sink EQ
+    pactl set-sink-volume "$target" 100% >/dev/null 2>&1 || true
+    pactl set-sink-mute "$target" no >/dev/null 2>&1 || true
+    pactl set-sink-volume "$EQ_SINK" "$hw_vol" >/dev/null 2>&1 || true
+    pactl set-sink-mute "$EQ_SINK" "$hw_mute" >/dev/null 2>&1 || true
+
+    pactl set-default-sink "$EQ_SINK" >/dev/null 2>&1 || true
+    move_streams "$hw_id" "$EQ_SINK"
+    [ -n "$eq_id" ] || true
+    return 0
+}
+
+stop_dsp() {
+    local target saved_vol saved_mute eq_id eq_vol eq_mute
+    target="$(saved_get TARGET)"
+    [ -n "$target" ] || target="$("$DSP_BIN" target 2>/dev/null || true)"
+    saved_vol="$(saved_get VOLUME)"
+    saved_mute="$(saved_get MUTE)"
+
+    eq_id="$(sink_id "$EQ_SINK")"
+    eq_vol="$(sink_volume "$EQ_SINK")"
+    eq_mute="$(sink_mute "$EQ_SINK")"
+
+    [ -n "$eq_id" ] && move_streams "$eq_id" "$target"
+
+    if [ -n "$eq_vol" ]; then
+        pactl set-sink-volume "$target" "$eq_vol" >/dev/null 2>&1 || true
+    elif [ -n "$saved_vol" ]; then
+        pactl set-sink-volume "$target" "$saved_vol" >/dev/null 2>&1 || true
+    fi
+    if [ -n "$eq_mute" ]; then
+        pactl set-sink-mute "$target" "$eq_mute" >/dev/null 2>&1 || true
+    elif [ -n "$saved_mute" ]; then
+        pactl set-sink-mute "$target" "$saved_mute" >/dev/null 2>&1 || true
+    fi
+
+    if [ -n "$target" ] \
+        && [ "$(pactl get-default-sink 2>/dev/null)" = "$EQ_SINK" ]; then
+        pactl set-default-sink "$target" >/dev/null 2>&1 || true
+    fi
+
+    dsp_stop
+    rm -f "$SAVED_FILE"
+}
+
+start_all() {
+    rm -f "$FLAG"
+    case "$MODE" in
+        eq)
+            if ! start_dsp; then
+                notify "$ICON_OFF" "Gagal menyalakan DSP; cek log PipeWire"
+                return 1
+            fi
+            if [ "$EQ_VISUAL" = "1" ]; then
+                start_visual
+            else
+                stop_visual
+            fi
+            ;;
+        *)
+            stop_dsp
+            start_visual
+            ;;
+    esac
+    return 0
+}
+
+stop_all() {
+    stop_visual
+    stop_dsp
+    touch "$FLAG"
+}
+
+notify_on() {
+    if [ "$MODE" = "eq" ]; then
+        notify "$ICON_ON" "Equalizer DSP dinyalakan"
+    else
+        notify "$ICON_ON" "Visualizer dinyalakan"
+    fi
+}
+
 write_settings_launcher() {
-    # tombol pengaturan hanya ada saat equalizer ON
+    # tombol pengaturan hanya ada saat CayberEQ ON
     local icon="$ICON_SETTINGS"
     [ -f "$icon" ] || icon="preferences-system"
     cat > "$SETTINGS_LAUNCHER" <<EOF
@@ -37,7 +250,7 @@ write_settings_launcher() {
 Type=Application
 Version=1.0
 Name=EQ Settings
-Comment=Atur tampilan dan warna CayberEQ
+Comment=Atur visualizer dan equalizer CayberEQ
 Exec=$HOME/.local/bin/cayber-eq-settings
 Icon=$icon
 Terminal=false
@@ -58,13 +271,13 @@ write_launcher() {
         name="CayberEQ ON"
         icon="$ICON_ON"
         [ -f "$icon" ] || icon="view-media-equalizer"
-        comment="Klik untuk mematikan equalizer"
+        comment="Klik untuk mematikan CayberEQ"
         write_settings_launcher
     else
         name="CayberEQ OFF"
         icon="$ICON_OFF"
         [ -f "$icon" ] || icon="audio-volume-muted"
-        comment="Klik untuk menyalakan equalizer"
+        comment="Klik untuk menyalakan CayberEQ"
         remove_settings_launcher
     fi
     cat > "$LAUNCHER" <<EOF
@@ -84,64 +297,60 @@ EOF
     xfdesktop --reload >/dev/null 2>&1 || true
 }
 
-start_eq() {
-    rm -f "$FLAG"
-    nohup "$BIN" >/dev/null 2>&1 &
-    sleep 1
-}
-
-stop_eq() {
-    pkill -f '^python3 .*/cayber-eq$' 2>/dev/null
-    for _ in 1 2 3 4 5; do running || break; sleep 0.2; done
-    running && pkill -9 -f '^python3 .*/cayber-eq$' 2>/dev/null
-    touch "$FLAG"
-}
-
 case "${1:-toggle}" in
     on)
-        start_eq
-        write_launcher on
-        notify "$ICON_ON" "Equalizer dinyalakan"
-        echo "CayberEQ: ON"
+        if start_all; then
+            write_launcher on
+            notify_on
+            echo "CayberEQ: ON ($MODE)"
+        else
+            write_launcher off
+            echo "CayberEQ: gagal menyalakan DSP" >&2
+            exit 1
+        fi
         ;;
     off)
-        stop_eq
+        stop_all
         write_launcher off
-        notify "$ICON_OFF" "Equalizer dimatikan"
+        notify "$ICON_OFF" "CayberEQ dimatikan"
         echo "CayberEQ: OFF"
         ;;
     restart)
         # dipakai GUI pengaturan: terapkan config baru tanpa mengubah status off
-        pkill -f '^python3 .*/cayber-eq$' 2>/dev/null
-        for _ in 1 2 3 4 5; do running || break; sleep 0.2; done
+        stop_visual
+        stop_dsp
         if [ -f "$FLAG" ]; then
             write_launcher off
             echo "CayberEQ: config disimpan (status OFF)"
-        else
-            nohup "$BIN" >/dev/null 2>&1 &
-            sleep 1
+        elif start_all; then
             write_launcher on
-            echo "CayberEQ: config diterapkan"
+            echo "CayberEQ: config diterapkan ($MODE)"
+        else
+            write_launcher off
+            echo "CayberEQ: gagal menerapkan config" >&2
+            exit 1
         fi
         ;;
     status)
-        if running; then echo "ON"; else echo "OFF"; fi
+        if running || dsp_active; then echo "ON"; else echo "OFF"; fi
         ;;
     launcher)
-        # tulis ulang tombol desktop sesuai status sekarang (dipakai installer)
-        if running; then write_launcher on; else write_launcher off; fi
+        if running || dsp_active; then write_launcher on; else write_launcher off; fi
         ;;
     toggle|*)
-        if running; then
-            stop_eq
+        if running || dsp_active; then
+            stop_all
             write_launcher off
-            notify "$ICON_OFF" "Equalizer dimatikan"
+            notify "$ICON_OFF" "CayberEQ dimatikan"
             echo "CayberEQ: OFF"
-        else
-            start_eq
+        elif start_all; then
             write_launcher on
-            notify "$ICON_ON" "Equalizer dinyalakan"
-            echo "CayberEQ: ON"
+            notify_on
+            echo "CayberEQ: ON ($MODE)"
+        else
+            write_launcher off
+            echo "CayberEQ: gagal menyalakan DSP" >&2
+            exit 1
         fi
         ;;
 esac
