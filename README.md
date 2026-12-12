@@ -405,19 +405,6 @@ and generated DSP config.
 - [docs/EQUALIZER.id.md](docs/EQUALIZER.id.md) - Indonesian version.
 - [README.id.md](README.id.md) - Indonesian version.
 
-## Regenerate screenshots
-
-```bash
-./tools/capture-screenshots.sh
-```
-
-Produces `screenshots/banner.png`, `social-preview.png`, `desktop.png`,
-`settings.png`, `settings-id.png`, and `preview.gif`. Requires `imagemagick`,
-`wmctrl`, `xdpyinfo`, `paplay`.
-
-`social-preview.png` (1280×640) is meant for **GitHub → Settings → Social
-preview**.
-
 ## License
 
 MIT © [CayberMods](https://github.com/CayberMods)
