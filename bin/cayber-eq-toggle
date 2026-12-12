@@ -1,20 +1,4 @@
 #!/bin/bash
-# CayberEQ - tombol on/off + launcher desktop
-#
-# Dua mode (dibaca dari ~/.config/cayber-eq/config.conf):
-#   MODE=visual  -> visualizer spektrum (ringan)
-#   MODE=eq      -> equalizer DSP via PipeWire filter-chain
-#                   (visualizer ikut tampil kalau EQ_VISUAL=1)
-#
-# Pemakaian:
-#   cayber-eq-toggle            # toggle (on <-> off)
-#   cayber-eq-toggle on
-#   cayber-eq-toggle off
-#   cayber-eq-toggle restart    # muat ulang config (dipakai GUI pengaturan)
-#   cayber-eq-toggle status
-#
-# Status "off" disimpan di ~/.cache/cayber-eq/disabled supaya saat login
-# tidak menyala sendiri.
 
 set -u
 
@@ -45,6 +29,21 @@ cfg_get() {
 
 MODE="$(cfg_get MODE visual)"
 EQ_VISUAL="$(cfg_get EQ_VISUAL 1)"
+LANG_CFG="$(cfg_get LANGUAGE auto)"
+case "${CAYBER_EQ_LANG:-$LANG_CFG}" in
+    id*) EQ_LANG=id ;;
+    en*) EQ_LANG=en ;;
+    *)
+        case "${LANGUAGE:-${LANG:-}}" in
+            id*|*_ID*|*_id*) EQ_LANG=id ;;
+            *) EQ_LANG=en ;;
+        esac
+        ;;
+esac
+t() {
+    if [ "$EQ_LANG" = id ]; then printf '%s' "$2"; else printf '%s' "$1"; fi
+}
+
 case "$MODE" in eq|visual) ;; *) MODE=visual ;; esac
 case "$EQ_VISUAL" in 0|1) ;; *) EQ_VISUAL=1 ;; esac
 
@@ -157,10 +156,8 @@ start_dsp() {
 
     save_state "$target" "$hw_vol" "$hw_mute"
 
-    # stream yang sedang main di hardware ikut masuk ke sink EQ
     move_streams "$hw_id" "$EQ_SINK"
 
-    # hardware jadi ceiling 100%; volume dipindah ke sink EQ
     pactl set-sink-volume "$target" 100% >/dev/null 2>&1 || true
     pactl set-sink-mute "$target" no >/dev/null 2>&1 || true
     pactl set-sink-volume "$EQ_SINK" "$hw_vol" >/dev/null 2>&1 || true
@@ -210,7 +207,7 @@ start_all() {
     case "$MODE" in
         eq)
             if ! start_dsp; then
-                notify "$ICON_OFF" "Gagal menyalakan DSP; cek log PipeWire"
+                notify "$ICON_OFF" "$(t "Failed to start DSP; check the PipeWire log" "Gagal menyalakan DSP; cek log PipeWire")"
                 return 1
             fi
             if [ "$EQ_VISUAL" = "1" ]; then
@@ -235,14 +232,13 @@ stop_all() {
 
 notify_on() {
     if [ "$MODE" = "eq" ]; then
-        notify "$ICON_ON" "Equalizer DSP dinyalakan"
+        notify "$ICON_ON" "$(t "Equalizer DSP turned on" "Equalizer DSP dinyalakan")"
     else
-        notify "$ICON_ON" "Visualizer dinyalakan"
+        notify "$ICON_ON" "$(t "Visualizer turned on" "Visualizer dinyalakan")"
     fi
 }
 
 write_settings_launcher() {
-    # tombol pengaturan hanya ada saat CayberEQ ON
     local icon="$ICON_SETTINGS"
     [ -f "$icon" ] || icon="preferences-system"
     cat > "$SETTINGS_LAUNCHER" <<EOF
@@ -250,7 +246,7 @@ write_settings_launcher() {
 Type=Application
 Version=1.0
 Name=EQ Settings
-Comment=Atur visualizer dan equalizer CayberEQ
+Comment=$(t "Configure the CayberEQ visualizer and equalizer" "Atur visualizer dan equalizer CayberEQ")
 Exec=$HOME/.local/bin/cayber-eq-settings
 Icon=$icon
 Terminal=false
@@ -271,13 +267,13 @@ write_launcher() {
         name="CayberEQ ON"
         icon="$ICON_ON"
         [ -f "$icon" ] || icon="view-media-equalizer"
-        comment="Klik untuk mematikan CayberEQ"
+        comment="$(t "Click to turn CayberEQ off" "Klik untuk mematikan CayberEQ")"
         write_settings_launcher
     else
         name="CayberEQ OFF"
         icon="$ICON_OFF"
         [ -f "$icon" ] || icon="audio-volume-muted"
-        comment="Klik untuk menyalakan CayberEQ"
+        comment="$(t "Click to turn CayberEQ on" "Klik untuk menyalakan CayberEQ")"
         remove_settings_launcher
     fi
     cat > "$LAUNCHER" <<EOF
@@ -305,29 +301,28 @@ case "${1:-toggle}" in
             echo "CayberEQ: ON ($MODE)"
         else
             write_launcher off
-            echo "CayberEQ: gagal menyalakan DSP" >&2
+            echo "$(t "CayberEQ: failed to start DSP" "CayberEQ: gagal menyalakan DSP")" >&2
             exit 1
         fi
         ;;
     off)
         stop_all
         write_launcher off
-        notify "$ICON_OFF" "CayberEQ dimatikan"
+        notify "$ICON_OFF" "$(t "CayberEQ turned off" "CayberEQ dimatikan")"
         echo "CayberEQ: OFF"
         ;;
     restart)
-        # dipakai GUI pengaturan: terapkan config baru tanpa mengubah status off
         stop_visual
         stop_dsp
         if [ -f "$FLAG" ]; then
             write_launcher off
-            echo "CayberEQ: config disimpan (status OFF)"
+            echo "$(t "CayberEQ: config saved (status OFF)" "CayberEQ: config disimpan (status OFF)")"
         elif start_all; then
             write_launcher on
-            echo "CayberEQ: config diterapkan ($MODE)"
+            echo "$(t "CayberEQ: config applied ($MODE)" "CayberEQ: config diterapkan ($MODE)")"
         else
             write_launcher off
-            echo "CayberEQ: gagal menerapkan config" >&2
+            echo "$(t "CayberEQ: failed to apply config" "CayberEQ: gagal menerapkan config")" >&2
             exit 1
         fi
         ;;
@@ -341,7 +336,7 @@ case "${1:-toggle}" in
         if running || dsp_active; then
             stop_all
             write_launcher off
-            notify "$ICON_OFF" "CayberEQ dimatikan"
+            notify "$ICON_OFF" "$(t "CayberEQ turned off" "CayberEQ dimatikan")"
             echo "CayberEQ: OFF"
         elif start_all; then
             write_launcher on
@@ -349,7 +344,7 @@ case "${1:-toggle}" in
             echo "CayberEQ: ON ($MODE)"
         else
             write_launcher off
-            echo "CayberEQ: gagal menyalakan DSP" >&2
+            echo "$(t "CayberEQ: failed to start DSP" "CayberEQ: gagal menyalakan DSP")" >&2
             exit 1
         fi
         ;;

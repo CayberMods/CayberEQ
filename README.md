@@ -1,14 +1,14 @@
 # CayberEQ
 
 <p align="center">
-  <img src="screenshots/banner.png" alt="CayberEQ — visualizer + equalizer DSP" width="100%">
+  <img src="screenshots/banner.png" alt="CayberEQ - visualizer + DSP equalizer" width="100%">
 </p>
 
 <p align="center">
-  <b>Visualizer ringan + equalizer DSP untuk Linux</b><br>
-  Dua mode: spektrum visual yang hemat CPU, atau equalizer 10 band sungguhan
-  lewat PipeWire filter-chain. Tembus klik, tombol ON/OFF di desktop,
-  dan GUI pengaturan. Cocok untuk laptop kentang.
+  <b>Featherweight visualizer + DSP equalizer for Linux</b><br>
+  Two modes: a CPU-friendly spectrum visualizer, or a real 10-band equalizer
+  through PipeWire filter-chain. Click-through overlay, a desktop ON/OFF
+  button, and a settings GUI. Built for low-end laptops.
 </p>
 
 <p align="center">
@@ -20,69 +20,76 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/preview.gif" alt="Preview animasi equalizer" width="720">
+  <img alt="English" src="https://img.shields.io/badge/lang-English-2f81f7?style=flat-square">
+  <a href="README.id.md"><img alt="Bahasa Indonesia" src="https://img.shields.io/badge/lang-Bahasa%20Indonesia-e11d48?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <img src="screenshots/preview.gif" alt="Equalizer animation preview" width="720">
 </p>
 
 ---
 
-## Kenapa CayberEQ?
+## Why CayberEQ?
 
-Kebanyakan visualizer (cava, glava, dsb.) membangun ulang seluruh frame di setiap
-tick dan memakai **13–15% CPU**. CayberEQ hanya menggambar ulang saat nilai bar
-berubah, memakai `parec` + FFT numpy + cairo, sehingga di laptop hemat daya
-(Cherry Trail / Atom / Celeron) hanya memakai **±3–5% dari satu core**.
+Most visualizers (cava, glava, etc.) rebuild the whole frame on every tick and
+use **13-15% CPU**. CayberEQ only redraws when a bar value changes, using
+`parec` + numpy FFT + cairo, so on low-power laptops (Cherry Trail / Atom /
+Celeron) it uses only **±3-5% of one core**.
 
-CayberEQ punya **dua mode**:
+CayberEQ has **two modes**:
 
-- **Visualizer** — spektrum ringan, hanya menggambar, **tidak mengubah suara**.
-- **Equalizer DSP** — filter 10 band yang **benar-benar mengubah audio** sistem
-  lewat PipeWire filter-chain, plus preamp dan preset.
+- **Visualizer** - lightweight spectrum, draw only, **does not change audio**.
+- **Equalizer DSP** - a 10-band filter that **actually changes** system audio
+  through PipeWire filter-chain, plus preamp and presets.
 
-| | cava (build lokal) | **CayberEQ** |
+| | cava (local build) | **CayberEQ** |
 |---|---|---|
-| CPU visualizer (1 core) | 13–15% | **3–5%** |
-| Mengubah suara (DSP) | – | **ya, 10 band** |
-| Konfigurasi | file teks | **GUI + file teks** |
-| Tombol ON/OFF | – | **ikon di desktop** |
-| Autostart | manual | **otomatis saat install** |
-| Tembus klik | opsional | **ya** |
+| Visualizer CPU (1 core) | 13-15% | **3-5%** |
+| Changes audio (DSP) | - | **yes, 10 band** |
+| Configuration | text file | **GUI + text file** |
+| ON/OFF button | - | **desktop icon** |
+| Autostart | manual | **automatic on install** |
+| Click-through | optional | **yes** |
 
-## Fitur
+## Features
 
-- 🎚️ **Dua mode** — visualizer ringan atau equalizer DSP sungguhan
-- 🎵 **Real-time** mengikuti audio apa pun (YouTube, Spotify, pemutar musik lokal)
-- 🪶 **Visualizer ringan** — hanya ±3–5% satu core, RAM < 40 MB
-- 🔊 **EQ DSP 10 band** — 31 Hz … 16 kHz, `bq_peaking` + preamp, tanpa aplikasi tambahan
-- 🎛️ **Preset EQ** — Flat, Bass Boost, Vocal, Treble, V-Shape, Loudness
-- 🛡️ **Preamp otomatis** — headroom supaya tidak clipping saat bass/treble dinaikkan
-- 🔀 **Routing aman** — semua audio otomatis lewat sink virtual, volume tetap sinkron
-- 🖥️ **Full-width** di dasar layar, otomatis menyesuaikan resolusi
-- 🖱️ **Klik tembus** — tidak menghalangi ikon desktop / dock di bawahnya
-- 🔘 **Tombol ON/OFF di desktop** — status tersimpan, ikut saat login
-- ⚙️ **Tombol Settings otomatis** — muncul saat CayberEQ ON, hilang saat OFF
-- 🎨 **6 preset warna** + color picker bebas
-- 🚀 **Installer satu perintah** + autostart otomatis
-- 🔁 Otomatis restart kalau config diubah; deteksi ulang output dengan satu klik
-- 🤫 Noise gate: bar diam saat tidak ada suara
+- **Two modes** - lightweight visualizer or a real DSP equalizer
+- **Real-time** follows any audio (YouTube, Spotify, local players)
+- **Lightweight visualizer** - only ±3-5% of one core, RAM < 40 MB
+- **10-band EQ DSP** - 31 Hz … 16 kHz, `bq_peaking` + preamp, no extra apps
+- **EQ presets** - Flat, Bass Boost, Vocal, Treble, V-Shape, Loudness
+- **Automatic preamp** - headroom so boosted bass/treble does not clip
+- **Safe routing** - all audio goes through a virtual sink, volume stays in sync
+- **Full-width** at the bottom of the screen, adapts to the resolution
+- **Click-through** - does not block desktop icons or the dock below it
+- **Desktop ON/OFF button** - state is remembered and applied at login
+- **Automatic Settings button** - appears while CayberEQ is ON, hides when OFF
+- **6 color presets** + free color picker
+- **Bilingual** - English and Indonesian (follows the system by default)
+- **One-command installer** + automatic autostart
+- Restarts automatically when the config changes; one-click output redetection
+- Noise gate: bars stay quiet when there is no sound
 
-## Kebutuhan
+## Requirements
 
-| Komponen | Paket (Debian/Ubuntu/Mint) |
+| Component | Package (Debian/Ubuntu/Mint) |
 |---|---|
 | Python 3 | `python3` |
 | numpy | `python3-numpy` |
 | GTK3 + PyGObject | `python3-gi` `gir1.2-gtk-3.0` |
 | PulseAudio / PipeWire tools | `pulseaudio-utils` |
-| PipeWire (mode DSP) | `pipewire` |
-| (opsional, untuk screenshot) | `imagemagick` `wmctrl` |
+| PipeWire (DSP mode) | `pipewire` |
+| (optional, for screenshots) | `imagemagick` `wmctrl` |
 
-> **Catatan:** posisi window hanya didukung di **X11**. Di Wayland visualizer
-> tetap jalan tapi tidak bisa menempel di dasar layar. Login sesi **XFCE (X11)**.
+> **Note:** window positioning is supported on **X11** only. On Wayland the
+> visualizer still runs but cannot stick to the bottom of the screen. Log in
+> to an **XFCE (X11)** session.
 >
-> Mode **Equalizer DSP** membutuhkan **PipeWire** (bukan PulseAudio murni) karena
-> memakai `libpipewire-module-filter-chain`. Visualizer tetap jalan di keduanya.
+> **Equalizer DSP** mode requires **PipeWire** (not plain PulseAudio) because it
+> uses `libpipewire-module-filter-chain`. The visualizer works on both.
 
-## Instalasi
+## Installation
 
 ```bash
 git clone https://github.com/CayberMods/CayberEQ.git
@@ -90,84 +97,86 @@ cd CayberEQ
 ./install.sh
 ```
 
-Installer akan:
+The installer will:
 
-1. mengecek & menawarkan pemasangan dependensi (termasuk PipeWire),
-2. menyalin program ke `~/.local/bin` (termasuk `cayber-eq-dsp`),
-3. membuat config di `~/.config/cayber-eq/config.conf`,
-4. memasang layanan user `cayber-eq-dsp.service` untuk filter-chain,
-5. mendaftarkan autostart (`~/.config/autostart/cayber-eq.desktop`),
-6. membuat tombol **CayberEQ ON/OFF** di desktop,
-7. menambahkan tombol **EQ Settings** (muncul selama CayberEQ ON),
-8. menambahkan menu **CayberEQ Settings**,
-9. langsung menjalankan CayberEQ sesuai mode di config.
+1. check and offer to install dependencies (including PipeWire),
+2. copy the programs to `~/.local/bin` (including `cayber-eq-dsp`),
+3. create the config at `~/.config/cayber-eq/config.conf`,
+4. install the `cayber-eq-dsp.service` user service for filter-chain,
+5. register autostart (`~/.config/autostart/cayber-eq.desktop`),
+6. create the **CayberEQ ON/OFF** desktop button,
+7. add an **EQ Settings** button (visible while CayberEQ is ON),
+8. add a **CayberEQ Settings** application menu entry,
+9. start CayberEQ according to the mode in the config.
 
-Opsi lain:
+Other options:
 
 ```bash
-./install.sh --yes        # non-interaktif
-./install.sh --no-start   # instal saja, jangan jalankan
-./install.sh --uninstall  # hapus (sama dengan ./uninstall.sh)
+./install.sh --yes        # non-interactive
+./install.sh --no-start   # install only, do not start
+./install.sh --uninstall  # remove (same as ./uninstall.sh)
 ```
 
-## Pemakaian
+## Usage
 
-### Dua mode
+### Two modes
 
-Pilih di **CayberEQ Settings → Mode**:
+Choose in **CayberEQ Settings → Mode**:
 
-| Mode | Yang terjadi |
+| Mode | What happens |
 |---|---|
-| **Visualizer spektrum** | Hanya menampilkan bar. Suara **tidak** diubah. Paling ringan. |
-| **Equalizer DSP** | Audio sistem melewati 10 band EQ sungguhan. Visualizer bisa ikut tampil atau dimatikan. |
+| **Spectrum visualizer** | Draws bars only. Audio is **not** changed. Lightest. |
+| **Equalizer DSP** | System audio passes through a real 10-band EQ. The visualizer can stay on or be disabled. |
 
-Saat mode DSP aktif:
+When DSP mode is active:
 
-- CayberEQ membuat sink virtual **`cayber_eq_sink`** dan menjadikannya output
-  utama sementara. Semua suara otomatis lewat EQ lalu diteruskan ke speaker.
-- Volume Anda dipindah ke sink virtual; volume hardware diset 100% supaya
-  tidak ada pengurangan ganda. Saat dimatikan, semuanya dipulihkan.
-- Layanan `cayber-eq-dsp.service` (systemd user) menjalankan filter-chain.
+- CayberEQ creates the virtual sink **`cayber_eq_sink`** and makes it the
+  temporary main output. All sound goes through the EQ and then to the speakers.
+- Your volume is moved to the virtual sink; hardware volume is set to 100% to
+  avoid double attenuation. When turned off, everything is restored.
+- The `cayber-eq-dsp.service` (systemd user) runs the filter-chain.
 
-> Saat DSP aktif, **ganti output (HDMI/Bluetooth/headphone)** lalu klik
-> **Deteksi ulang output** di Settings — atau toggle OFF/ON — agar EQ mengikuti
-> perangkat baru.
+> While DSP is active, if you **change output (HDMI/Bluetooth/headphones)**,
+> click **Redetect output** in Settings - or toggle OFF/ON - so the EQ follows
+> the new device.
 
-### Tombol desktop
+### Desktop button
 
-Klik ikon **CayberEQ ON/OFF** di desktop:
+Click the **CayberEQ ON/OFF** icon on the desktop:
 
-- **ON** (bar ungu menyala) → CayberEQ jalan sesuai mode, tombol **EQ Settings** muncul
-- **OFF** (bar abu-abu) → semua berhenti, output & volume dipulihkan,
-  tombol **EQ Settings** hilang, dan **tidak** menyala saat login
+- **ON** (purple bars lit) → CayberEQ runs in the configured mode, the
+  **EQ Settings** button appears
+- **OFF** (gray bars) → everything stops, output & volume are restored, the
+  **EQ Settings** button disappears, and it does **not** start at login
 
-Jadi desktop tetap bersih saat CayberEQ mati — hanya ada satu tombol.
+So the desktop stays clean when CayberEQ is off - only one button remains.
 
-### GUI pengaturan
+### Settings GUI
 
 ```bash
 cayber-eq-settings
 ```
 
-atau lewat menu aplikasi → **CayberEQ Settings**.
+or via the application menu → **CayberEQ Settings**.
 
 <p align="center">
-  <img src="screenshots/settings.png" alt="GUI pengaturan CayberEQ" width="640">
+  <img src="screenshots/settings.png" alt="CayberEQ settings GUI" width="640">
 </p>
 
-Yang bisa diatur:
+What you can configure:
 
-- **Mode**: visualizer atau equalizer DSP, plus tampilkan visualizer saat DSP.
-- **Equalizer DSP**: preamp, preset, dan 10 slider band (31 Hz–16 kHz),
-  tombol **Reset flat** dan **Deteksi ulang output**.
-- **Tampilan**: jumlah batang, tinggi, jarak, opasitas, posisi X/Y,
-  selebar layar / mentok bawah.
-- **Animasi**: FPS, sensitivitas, rentang frekuensi.
-- **Warna**: warna dasar & ujung, preset, color picker.
-- **Perilaku**: autostart.
+- **Mode**: visualizer or DSP equalizer, plus show the visualizer in DSP mode.
+- **Equalizer DSP**: preamp, presets, and 10 band sliders (31 Hz-16 kHz),
+  **Reset flat** and **Redetect output** buttons.
+- **Appearance**: number of bars, height, spacing, opacity, X/Y position,
+  full width / stick to bottom.
+- **Animation**: FPS, sensitivity, frequency range.
+- **Colors**: base & tip colors, presets, color picker.
+- **Behavior**: autostart.
+- **Language**: automatic (system), Indonesian, or English.
 
-Tombol **Putar contoh** memutar nada tes 3 detik supaya bisa langsung
-melihat bar bergerak tanpa membuka musik.
+The **Play sample** button plays a 3-second test tone so you can see the bars
+move without opening music.
 
 ### Terminal
 
@@ -175,55 +184,68 @@ melihat bar bergerak tanpa membuka musik.
 cayber-eq-toggle            # toggle ON/OFF
 cayber-eq-toggle on
 cayber-eq-toggle off
-cayber-eq-toggle restart    # muat ulang config / terapkan mode baru
-cayber-eq-toggle status     # cetak ON / OFF
-cayber-eq-toggle launcher   # tulis ulang tombol desktop
+cayber-eq-toggle restart    # reload config / apply a new mode
+cayber-eq-toggle status     # print ON / OFF
+cayber-eq-toggle launcher   # rewrite the desktop button
 ```
 
-Helper DSP (biasanya dipanggil otomatis):
+DSP helper (usually called automatically):
 
 ```bash
-cayber-eq-dsp generate      # tulis filter-chain.conf + deteksi output
-cayber-eq-dsp target        # tampilkan output hardware tujuan
-cayber-eq-dsp reset-target  # lupakan output tersimpan (deteksi ulang)
-cayber-eq-dsp restore       # kembalikan default sink ke hardware
+cayber-eq-dsp generate      # write filter-chain.conf + detect output
+cayber-eq-dsp target        # print the target hardware output
+cayber-eq-dsp reset-target  # forget the saved output (redetect)
+cayber-eq-dsp restore       # restore the default sink to hardware
 ```
 
-## Konfigurasi
+## Language
+
+The application and docs are available in **English** and **Indonesian**.
+
+- GUI: **CayberEQ Settings → Language → Interface language**.
+- Default: **Automatic (system)**.
+- Config value: `LANGUAGE=auto|id|en`.
+- Environment override: `CAYBER_EQ_LANG=id cayber-eq-settings`.
+- Language changes take effect after restarting the apps.
+
+## Configuration
 
 File: `~/.config/cayber-eq/config.conf`
 
 ```ini
-# --- Tampilan ---
-BARS=64              # jumlah batang (8–160)
-GAP=3                # jarak antar batang (px)
-WIDTH=1366           # lebar window (dipakai kalau FULL_WIDTH=0)
-HEIGHT=90            # tinggi window
-X=0                  # posisi kiri (dipakai kalau FULL_WIDTH=0)
-Y=678                # posisi atas (dipakai kalau STICK_BOTTOM=0)
-MIN_HEIGHT=2         # tinggi minimal batang saat senyap
-OPACITY=0.92         # opasitas batang (0.05–1.0)
+# --- Language ---
+LANGUAGE=auto        # auto | id | en
 
-# --- Animasi & sensitivitas ---
-FPS=20               # frame per detik (5–60)
-SENSITIVITY=48       # rentang dinamis dB — KECIL = lebih sensitif
-FREQ_MIN=60          # frekuensi batang paling kiri (Hz)
-FREQ_MAX=10000       # frekuensi batang paling kanan (Hz)
+# --- Appearance ---
+BARS=64              # number of bars (8-160)
+GAP=3                # bar spacing (px)
+WIDTH=1366           # window width (used when FULL_WIDTH=0)
+HEIGHT=90            # window height
+X=0                  # left position (used when FULL_WIDTH=0)
+Y=678                # top position (used when STICK_BOTTOM=0)
+MIN_HEIGHT=2         # minimum bar height when silent
+OPACITY=0.92         # bar opacity (0.05-1.0)
 
-# --- Warna ---
-COLOR_BOTTOM=#BD00FF # warna dasar batang
-COLOR_TOP=#FF4FD8    # warna ujung batang
+# --- Animation & sensitivity ---
+FPS=20               # frames per second (5-60)
+SENSITIVITY=48       # dynamic range in dB - SMALLER = more sensitive
+FREQ_MIN=60          # leftmost bar frequency (Hz)
+FREQ_MAX=10000       # rightmost bar frequency (Hz)
 
-# --- Perilaku ---
-FULL_WIDTH=1         # 1 = otomatis selebar layar
-STICK_BOTTOM=1       # 1 = otomatis mentok dasar layar
+# --- Colors ---
+COLOR_BOTTOM=#BD00FF # bar base color
+COLOR_TOP=#FF4FD8    # bar tip color
+
+# --- Behavior ---
+FULL_WIDTH=1         # 1 = automatically full screen width
+STICK_BOTTOM=1       # 1 = automatically stick to the bottom
 
 # --- Mode ---
 MODE=visual          # visual | eq
-EQ_VISUAL=1          # 1 = visualizer tetap tampil saat mode eq
+EQ_VISUAL=1          # 1 = keep showing the visualizer in eq mode
 
-# --- Equalizer DSP (10 band, dB) ---
-PREAMP=-3            # headroom (biasanya 0 sampai -12)
+# --- Equalizer (DSP) ---
+PREAMP=-3            # headroom (usually 0 to -12)
 EQ_GAIN_31=0
 EQ_GAIN_62=0
 EQ_GAIN_125=0
@@ -236,188 +258,169 @@ EQ_GAIN_8000=0
 EQ_GAIN_16000=0
 ```
 
-Setelah mengedit manual, terapkan dengan:
+After editing manually, apply with:
 
 ```bash
 cayber-eq-toggle restart
 ```
 
-### Preset EQ
+### EQ presets
 
-| Preset | Karakter |
+| Preset | Character |
 |---|---|
-| Flat | semua 0 dB |
-| Bass Boost | bass tebal, treble netral |
-| Vocal | vokal maju di 500 Hz–2 kHz |
-| Treble | treble terang |
-| V-Shape | bass & treble naik, mid turun |
-| Loudness | keseimbangan keras–lembut ala loudness |
+| Flat | all 0 dB |
+| Bass Boost | thick bass, neutral treble |
+| Vocal | forward vocals around 500 Hz-2 kHz |
+| Treble | bright treble |
+| V-Shape | bass & treble up, mids down |
+| Loudness | loudness-style loud-soft balance |
 
-Saat preset dipilih, preamp otomatis diset `-max(0, gain tertinggi)` supaya
-tidak clipping. Anda tetap bisa menggeser preamp manual.
+When a preset is selected, the preamp is automatically set to
+`-max(0, highest gain)` to avoid clipping. You can still move the preamp
+manually.
 
-## Cara kerja
+## How it works
 
 ### Visualizer
 
 ```
-audio sistem
+system audio
    │  PulseAudio/PipeWire monitor sink
    ▼
- parec  ──►  buffer 2048 sample
+ parec  ──►  2048-sample buffer
                  │
                  ▼
-        FFT numpy (Hann window)
+        numpy FFT (Hann window)
                  │
                  ▼
-   30–160 band logaritmik 60 Hz–10 kHz
+   30-160 logarithmic bands 60 Hz-10 kHz
                  │
                  ▼
-   normalisasi relatif puncak (48 dB) + noise gate
+   peak-relative normalization (48 dB) + noise gate
                  │
                  ▼
-     GTK3 window transparan + cairo
+     GTK3 transparent window + cairo
 ```
 
-- **Window** dibuat `keep_below`, transparan, tanpa dekorasi, dan *input shape*
-  kosong → klik tembus ke desktop/dock.
-- **Bar** hanya digambar ulang kalau ada perubahan nilai, jadi saat senyap CPU
-  hampir 0%.
+- The **window** is `keep_below`, transparent, undecorated, with an empty
+  *input shape* → clicks pass through to the desktop/dock.
+- **Bars** are only redrawn when a value changes, so during silence CPU is
+  almost 0%.
 
 ### Equalizer DSP
 
 ```
-aplikasi ──► cayber_eq_sink (virtual, default)
+apps ──► cayber_eq_sink (virtual, default)
                      │
                      ▼
         libpipewire-module-filter-chain
-        preamp (highshelf) ──► 10× bq_peaking (31 Hz–16 kHz)
+        preamp (highshelf) ──► 10× bq_peaking (31 Hz-16 kHz)
                      │
                      ▼
-        cayber_eq_output ──► sink hardware
+        cayber_eq_output ──► hardware sink
 ```
 
-- Filter-chain dijalankan sebagai proses PipeWire terpisah oleh
+- The filter-chain runs as a separate PipeWire process under
   `cayber-eq-dsp.service`.
-- Config filter di-generate oleh `cayber-eq-dsp` dari `config.conf`, jadi GUI
-  dan file teks tetap menjadi sumber kebenaran.
-- Sink virtual menjadi default selama DSP aktif; volume dipindah ke sana dan
-  hardware diset 100%, lalu dipulihkan saat OFF.
+- The filter config is generated by `cayber-eq-dsp` from `config.conf`, so the
+  GUI and the text file remain the source of truth.
+- The virtual sink becomes the default while DSP is active; volume is moved to
+  it and the hardware is set to 100%, then restored when OFF.
 
-## Performa
+## Performance
 
-Diukur di laptop Intel Cherry Trail (1366×768, 64 bar, 20 FPS):
+Measured on an Intel Cherry Trail laptop (1366×768, 64 bars, 20 FPS):
 
-| Komponen | CPU |
+| Component | CPU |
 |---|---|
-| `cayber-eq` visualizer (render + FFT) | ±3–5% dari 1 core |
-| `parec` | ±0,1% |
-| Filter-chain DSP (10 band) | ±1–3% dari 1 core |
-| **Total visualizer saja** | **±3–5%** |
+| `cayber-eq` visualizer (render + FFT) | ±3-5% of 1 core |
+| `parec` | ±0.1% |
+| Filter-chain DSP (10 band) | ±1-3% of 1 core |
+| **Visualizer only, total** | **±3-5%** |
 
-Mau lebih ringan lagi? Turunkan `FPS`/`BARS`, atau di mode DSP matikan
-**Tampilkan visualizer saat mode EQ**.
+Want it even lighter? Lower `FPS`/`BARS`, or in DSP mode turn off
+**Show the visualizer in EQ mode too**.
 
 ## Troubleshooting
 
-**Bar tidak bergerak / rata di bawah**
+**Bars do not move / stay flat at the bottom**
 
 ```bash
-pactl get-default-sink          # pastikan sink benar
-pactl list short sink-inputs    # pastikan ada audio yang diputar
+pactl get-default-sink          # make sure the sink is correct
+pactl list short sink-inputs    # make sure audio is playing
 parec --device="$(pactl get-default-sink).monitor" | head -c 1000 > /dev/null
 ```
 
-**Mode DSP ON tapi tidak ada suara**
+**DSP mode ON but there is no sound**
 
 ```bash
 systemctl --user status cayber-eq-dsp.service
-pactl get-default-sink          # seharusnya cayber_eq_sink saat DSP ON
+pactl get-default-sink          # should be cayber_eq_sink while DSP is ON
 ~/.local/bin/cayber-eq-toggle off && ~/.local/bin/cayber-eq-toggle on
 ```
 
-Pastikan memakai **PipeWire** (`pipewire --version`), bukan PulseAudio murni.
-Cek juga pesan error: `journalctl --user -u cayber-eq-dsp.service -b`.
+Make sure you are using **PipeWire** (`pipewire --version`), not plain
+PulseAudio. Check the error log:
+`journalctl --user -u cayber-eq-dsp.service -b`.
 
-**Suara pecah / clipping di mode DSP**
+**Crackling / clipping in DSP mode**
 
-Turunkan **Preamp** (mis. −6 dB) di Settings, atau pilih **Reset flat**.
+Lower **Preamp** (e.g. -6 dB) in Settings, or choose **Reset flat**.
 
-**Ganti ke HDMI/Bluetooth tapi EQ tidak ikut**
+**Switched to HDMI/Bluetooth but the EQ did not follow**
 
-Klik **Deteksi ulang output** di Settings, atau toggle OFF lalu ON.
+Click **Redetect output** in Settings, or toggle OFF then ON.
 
-**Ikon desktop tidak muncul**
+**Desktop icon does not appear**
 
 ```bash
 xfdesktop --reload
 ```
 
-**Posisi tidak menempel di bawah (Wayland)**
+**Position does not stick to the bottom (Wayland)**
 
-CayberEQ butuh X11 untuk memposisikan window. Logout lalu pilih sesi **Xorg/X11**.
+CayberEQ needs X11 to position the window. Log out and choose an
+**Xorg/X11** session.
 
-**Sudah OFF tapi nyala lagi setelah login**
+**It is OFF but starts again after login**
 
-Cek `~/.cache/cayber-eq/disabled` — kalau ada, CayberEQ tidak akan autostart.
-File ini dibuat otomatis saat tombol dimatikan.
+Check `~/.cache/cayber-eq/disabled` - if present, CayberEQ will not autostart.
+This file is created automatically when the button is turned off.
 
 ## Uninstall
 
 ```bash
-./uninstall.sh           # hapus program, config disimpan
-./uninstall.sh --purge   # hapus semuanya
+./uninstall.sh           # remove the app, keep the config
+./uninstall.sh --purge   # remove everything
 ```
 
-Uninstaller menghentikan & menghapus `cayber-eq-dsp.service`, mengembalikan
-default sink ke hardware bila sedang memakai `cayber_eq_sink`, lalu menghapus
-file program dan config DSP yang di-generate.
+The uninstaller stops and removes `cayber-eq-dsp.service`, restores the default
+sink to hardware if `cayber_eq_sink` is in use, then removes the program files
+and generated DSP config.
 
-## Dokumentasi
+## Documentation
 
-- [docs/EQUALIZER.md](docs/EQUALIZER.md) — penjelasan lengkap mode DSP,
-  band, preset, routing, dan troubleshooting.
+- [docs/EQUALIZER.md](docs/EQUALIZER.md) - full guide to DSP mode, bands,
+  presets, routing, and troubleshooting.
+- [docs/EQUALIZER.id.md](docs/EQUALIZER.id.md) - Indonesian version.
+- [README.id.md](README.id.md) - Indonesian version.
 
-## Regenerate screenshot
+## Regenerate screenshots
 
 ```bash
 ./tools/capture-screenshots.sh
 ```
 
-Menghasilkan `screenshots/banner.png`, `desktop.png`, `settings.png`, dan
-`preview.gif`. Butuh `imagemagick`, `wmctrl`, `xdpyinfo`, `paplay`.
+Produces `screenshots/banner.png`, `social-preview.png`, `desktop.png`,
+`settings.png`, `settings-id.png`, and `preview.gif`. Requires `imagemagick`,
+`wmctrl`, `xdpyinfo`, `paplay`.
 
----
+`social-preview.png` (1280×640) is meant for **GitHub → Settings → Social
+preview**.
 
-## English quick start
-
-CayberEQ is a featherweight desktop audio visualizer **and** a real 10-band
-equalizer for Linux (X11/GTK3).
-
-- **Visualizer mode** captures the PulseAudio/PipeWire monitor with `parec`,
-  runs a numpy FFT, and paints translucent bars with cairo — around
-  **3–5% of one CPU core**.
-- **Equalizer DSP mode** inserts a PipeWire `filter-chain` (10 × `bq_peaking`
-  bands + preamp) between your apps and the hardware sink, so audio is actually
-  shaped. It needs PipeWire.
-
-```bash
-git clone https://github.com/CayberMods/CayberEQ.git
-cd CayberEQ
-./install.sh          # installs deps, DSP service, autostart, desktop button
-cayber-eq-settings    # GUI: mode, 10-band EQ, bars, colors, position
-```
-
-Toggle from terminal: `cayber-eq-toggle on|off|toggle|restart|status`.
-
-Config: `~/.config/cayber-eq/config.conf` — see the table above.
-
-Requires X11 (window positioning), Python 3, numpy, PyGObject/GTK3,
-`pulseaudio-utils` (`parec`, `pactl`), and PipeWire for DSP mode.
-
-## Lisensi
+## License
 
 MIT © [CayberMods](https://github.com/CayberMods)
 
-Dibuat dengan ☕ dan rasa penasaran — silakan fork, modifikasi, dan bagikan.
-Kalau project ini membantu, kasih ⭐ ya!
+Made with care and curiosity - fork it, modify it, share it.
+If this project helps you, give it a star!

@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""
-CayberEQ - GUI pengaturan.
-
-Jalankan dari menu aplikasi ("CayberEQ Settings") atau terminal:
-    cayber-eq-settings
-
-Semua nilai disimpan ke ~/.config/cayber-eq/config.conf lalu equalizer
-di-restart otomatis supaya perubahan langsung terlihat.
-"""
 
 import os
 import subprocess
@@ -18,8 +9,7 @@ import gi
 
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
-from gi.repository import Gdk, GLib, Gtk  # noqa: E402
-
+from gi.repository import Gdk, GLib, Gtk
 
 def _load_config_module():
     here = os.path.dirname(os.path.realpath(__file__))
@@ -33,8 +23,8 @@ def _load_config_module():
     import cayber_eq_config as m
     return m
 
-
 CFG = _load_config_module()
+from cayber_eq_i18n import _, set_language
 
 HOME = os.path.expanduser('~')
 TOGGLE = os.path.join(HOME, '.local', 'bin', 'cayber-eq-toggle')
@@ -76,9 +66,7 @@ switch:checked { background-color: #BD00FF; }
 separator { background-color: #313138; }
 """
 
-
 def play_sample():
-    """Putar nada contoh 3 detik supaya user bisa lihat bar bergerak."""
     import numpy as np
     path = '/tmp/cayber-eq-sample.wav'
     sr = 44100
@@ -87,7 +75,6 @@ def play_sample():
     for freq, amp in ((110, .30), (220, .22), (330, .16), (440, .12),
                       (880, .08), (1760, .05)):
         sig += amp * np.sin(2 * np.pi * freq * t)
-    # sapuan frekuensi pelan biar semua batang kena
     sweep = np.sin(2 * np.pi * (200 + 3000 * (t / 3.0) ** 2) * t) * 0.15
     sig = np.clip((sig + sweep) * (0.35 + 0.65 * np.exp(-((t - 1.5) ** 2))),
                   -1, 1)
@@ -104,7 +91,6 @@ def play_sample():
     except FileNotFoundError:
         pass
 
-
 def eq_running():
     try:
         out = subprocess.run([TOGGLE, 'status'], capture_output=True,
@@ -113,20 +99,16 @@ def eq_running():
     except Exception:
         return False
 
-
 def apply_toggle(state):
     subprocess.Popen([TOGGLE, state], stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL)
-
 
 def restart_eq():
     subprocess.Popen([TOGGLE, 'restart'], stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL)
 
-
 def autostart_path():
     return os.path.join(HOME, '.config', 'autostart', 'cayber-eq.desktop')
-
 
 def set_autostart(enabled):
     path = autostart_path()
@@ -138,7 +120,7 @@ def set_autostart(enabled):
                     '[Desktop Entry]\n'
                     'Type=Application\n'
                     'Name=CayberEQ\n'
-                    'Comment=Equalizer desktop ringan\n'
+                    'Comment=Lightweight desktop equalizer\n'
                     'Exec=sh -c \'sleep 15; [ -f "$HOME/.cache/cayber-eq/'
                     'disabled" ] || exec "$HOME/.local/bin/cayber-eq-toggle"'
                     ' on\'\n'
@@ -154,11 +136,12 @@ def set_autostart(enabled):
             with open(path, 'a', encoding='utf-8') as fh:
                 fh.write('Hidden=true\n')
 
-
 class Settings(Gtk.Window):
     def __init__(self):
-        super().__init__(title='CayberEQ — Visualizer & Equalizer')
+        super().__init__(title='CayberEQ - Visualizer & Equalizer')
         self.cfg = CFG.load_config()
+        set_language(os.environ.get('CAYBER_EQ_LANG') or
+                     str(self.cfg.get('LANGUAGE', 'auto')))
         self.widgets = {}
         self.rows = {}
         self.eq_scales = {}
@@ -198,7 +181,8 @@ class Settings(Gtk.Window):
         t1 = Gtk.Label()
         t1.set_markup('<span size="large"><b>CayberEQ</b></span>')
         t1.set_xalign(0)
-        t2 = Gtk.Label(label='Visualizer + equalizer DSP — by CayberMods')
+        t2 = Gtk.Label(
+            label=_('Visualizer + equalizer DSP - by CayberMods'))
         t2.get_style_context().add_class('dim')
         t2.set_xalign(0)
         titles.pack_start(t1, False, False, 0)
@@ -206,14 +190,13 @@ class Settings(Gtk.Window):
         header.pack_start(titles, True, True, 0)
         outer.pack_start(header, False, False, 0)
 
-        # --- status bar ---
         status_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         self.status_label = Gtk.Label()
         self.status_label.set_xalign(0)
         self.status_switch = Gtk.Switch()
         self.status_switch.set_active(eq_running())
         self.status_switch.connect('notify::active', self.on_status_switch)
-        status_box.pack_start(Gtk.Label(label='Equalizer aktif'), False,
+        status_box.pack_start(Gtk.Label(label=_('Equalizer active')), False,
                               False, 0)
         status_box.pack_start(self.status_switch, False, False, 0)
         status_box.pack_end(self.status_label, False, False, 0)
@@ -230,25 +213,24 @@ class Settings(Gtk.Window):
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         scroll.add(content)
 
-        # -------------------------------------------------------------- mode
         frame, grid = self.make_frame('Mode')
         content.pack_start(frame, False, False, 0)
 
         mode_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.mode_visual = Gtk.RadioButton.new_with_label(
-            None, 'Visualizer spektrum (ringan)')
+            None, _('Spectrum visualizer (lightweight)'))
         self.mode_eq = Gtk.RadioButton.new_with_label_from_widget(
-            self.mode_visual, 'Equalizer DSP (PipeWire filter-chain)')
+            self.mode_visual, _('Equalizer DSP (PipeWire filter-chain)'))
         mode_box.pack_start(self.mode_visual, False, False, 0)
         mode_box.pack_start(self.mode_eq, False, False, 0)
-        self.add_row(grid, 'Mode aktif', mode_box,
-                     'Visualizer hanya menggambar bar; DSP benar-benar '
-                     'mengubah suara.')
+        self.add_row(grid, _('Active mode'), mode_box,
+                     _('The visualizer only draws bars; DSP actually '
+                       'changes the sound.'))
         self.mode_eq.connect('toggled', self.on_mode_changed)
 
         hint = Gtk.Label(
-            label='Mode DSP memakai filter-chain 10 band. Semua audio yang '
-                  'menuju output utama akan melewati equalizer.')
+            label=_('DSP mode uses a 10-band filter-chain. All audio going '
+                    'to the main output passes through the equalizer.'))
         hint.get_style_context().add_class('dim')
         hint.set_xalign(0)
         hint.set_line_wrap(True)
@@ -256,33 +238,33 @@ class Settings(Gtk.Window):
         grid.attach(hint, 0, self._next_row(grid), 2, 1)
 
         self.eq_visual_check = Gtk.CheckButton(
-            label='Tampilkan visualizer juga saat mode EQ')
+            label=_('Show the visualizer in EQ mode too'))
         self.eq_visual_check.set_active(bool(self.cfg.get('EQ_VISUAL', 1)))
         self.eq_visual_check.set_tooltip_text(
-            'Matikan kalau ingin menghemat CPU saat memakai DSP.')
-        self.add_row(grid, 'Visualizer', self.eq_visual_check, None)
+            _('Turn this off to save CPU while using DSP.'))
+        self.add_row(grid, _('Visualizer'), self.eq_visual_check, None)
 
         if self.cfg.get('MODE') == 'eq':
             self.mode_eq.set_active(True)
         else:
             self.mode_visual.set_active(True)
 
-        # ------------------------------------------------------ equalizer DSP
-        self.eq_frame, eq_grid = self.make_frame('Equalizer DSP (10 band)')
+        self.eq_frame, eq_grid = self.make_frame(
+            _('Equalizer DSP (10 band)'))
         content.pack_start(self.eq_frame, False, False, 0)
 
         self.add_slider(
-            eq_grid, 'Preamp (dB)', 'PREAMP',
+            eq_grid, _('Preamp (dB)'), 'PREAMP',
             CFG.EQ_PREAMP_MIN, CFG.EQ_PREAMP_MAX, 0.5, 1,
-            'Turunkan preamp kalau bass/treble dinaikkan supaya tidak '
-            'clipping.')
+            _('Lower the preamp when boosting bass/treble to avoid '
+              'clipping.'))
 
         self.eq_preset = Gtk.ComboBoxText()
         for name in CFG.EQ_PRESETS:
-            self.eq_preset.append_text(name)
-        self.eq_preset.append_text('Custom')
-        self.add_row(eq_grid, 'Preset EQ', self.eq_preset,
-                     'Preset cepat; geser slider untuk mode Custom.')
+            self.eq_preset.append_text(_(name))
+        self.eq_preset.append_text(_('Custom'))
+        self.add_row(eq_grid, _('EQ preset'), self.eq_preset,
+                     _('Quick presets; move a slider to switch to Custom.'))
         self.eq_preset.connect('changed', self.on_eq_preset)
 
         bands_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
@@ -315,17 +297,17 @@ class Settings(Gtk.Window):
         eq_grid.attach(bands_box, 0, self._next_row(eq_grid), 2, 1)
 
         eq_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        btn_flat = Gtk.Button(label='Reset flat')
+        btn_flat = Gtk.Button(label=_('Reset flat'))
         btn_flat.connect('clicked', self.on_eq_flat)
-        btn_target = Gtk.Button(label='Deteksi ulang output')
+        btn_target = Gtk.Button(label=_('Redetect output'))
         btn_target.set_tooltip_text(
-            'Pakai setelah mengganti output (HDMI, headphone, Bluetooth).')
+            _('Use after changing output (HDMI, headphones, Bluetooth).'))
         btn_target.connect('clicked', self.on_eq_refresh_target)
         eq_actions.pack_start(btn_flat, False, False, 0)
         eq_actions.pack_start(btn_target, False, False, 0)
         eq_grid.attach(eq_actions, 0, self._next_row(eq_grid), 2, 1)
 
-        self.target_label = Gtk.Label(label='Output: (memeriksa...)')
+        self.target_label = Gtk.Label(label=_('Output: (checking...)'))
         self.target_label.get_style_context().add_class('dim')
         self.target_label.set_xalign(0)
         self.target_label.set_line_wrap(True)
@@ -342,62 +324,78 @@ class Settings(Gtk.Window):
         self.eq_preset.set_active(preset_index)
         self._updating_preset = False
 
-        # ---------------------------------------------------------- tampilan
-        frame, grid = self.make_frame('Tampilan')
+        frame, grid = self.make_frame(_('Appearance'))
         content.pack_start(frame, False, False, 0)
-        self.add_slider(grid, 'Jumlah batang', 'BARS', 8, 160, 1, 0,
-                        'Makin banyak = makin detail, CPU sedikit naik')
-        self.add_slider(grid, 'Tinggi (px)', 'HEIGHT', 30, 400, 2, 0,
-                        'Tinggi window equalizer')
-        self.add_slider(grid, 'Jarak antar batang', 'GAP', 0, 20, 0.5, 1,
-                        '0 = batang menempel')
-        self.add_slider(grid, 'Tinggi minimum', 'MIN_HEIGHT', 0, 20, 0.5, 1,
-                        'Garis tipis saat tidak ada suara')
-        self.add_slider(grid, 'Opasitas (%)', 'OPACITY_PCT', 5, 100, 1, 0,
-                        'Transparansi batang')
+        self.add_slider(grid, _('Number of bars'), 'BARS', 8, 160, 1, 0,
+                        _('More bars = more detail, slightly more CPU'))
+        self.add_slider(grid, _('Height (px)'), 'HEIGHT', 30, 400, 2, 0,
+                        _('Equalizer window height'))
+        self.add_slider(grid, _('Bar spacing'), 'GAP', 0, 20, 0.5, 1,
+                        _('0 = bars touch each other'))
+        self.add_slider(grid, _('Minimum height'), 'MIN_HEIGHT', 0, 20,
+                        0.5, 1, _('Thin line when there is no sound'))
+        self.add_slider(grid, _('Opacity (%)'), 'OPACITY_PCT', 5, 100, 1, 0,
+                        _('Bar transparency'))
 
-        self.add_check(grid, 'Selebar layar', 'FULL_WIDTH',
-                       'Otomatis mengikuti lebar monitor')
-        self.add_slider(grid, 'Lebar (px)', 'WIDTH', 200, 8000, 10, 0,
-                        'Aktif kalau "Selebar layar" dimatikan')
-        self.add_slider(grid, 'Posisi X', 'X', 0, 8000, 10, 0,
-                        'Jarak dari kiri layar')
-        self.add_check(grid, 'Mentok dasar layar', 'STICK_BOTTOM',
-                       'Otomatis menempel di bawah')
-        self.add_slider(grid, 'Posisi Y', 'Y', 0, 4000, 10, 0,
-                        'Jarak dari atas layar')
+        self.add_check(grid, _('Full width'), 'FULL_WIDTH',
+                       _('Automatically follow the monitor width'))
+        self.add_slider(grid, _('Width (px)'), 'WIDTH', 200, 8000, 10, 0,
+                        _('Active when "Full width" is off'))
+        self.add_slider(grid, _('X position'), 'X', 0, 8000, 10, 0,
+                        _('Distance from the left edge'))
+        self.add_check(grid, _('Stick to bottom'), 'STICK_BOTTOM',
+                       _('Automatically attach to the bottom'))
+        self.add_slider(grid, _('Y position'), 'Y', 0, 4000, 10, 0,
+                        _('Distance from the top edge'))
 
-        # -------------------------------------------------------- animasi
-        frame, grid = self.make_frame('Animasi & sensitivitas')
+        frame, grid = self.make_frame(_('Animation & sensitivity'))
         content.pack_start(frame, False, False, 0)
-        self.add_slider(grid, 'FPS', 'FPS', 5, 60, 1, 0,
-                        'Makin tinggi makin halus, CPU naik')
-        self.add_slider(grid, 'Sensitivitas (dB)', 'SENSITIVITY', 18, 80, 1,
-                        0, 'Kecil = lebih sensitif (bar lebih tinggi saat '
-                           'volume pelan)')
+        self.add_slider(grid, _('FPS'), 'FPS', 5, 60, 1, 0,
+                        _('Higher = smoother, more CPU'))
+        self.add_slider(grid, _('Sensitivity (dB)'), 'SENSITIVITY', 18, 80,
+                        1, 0, _('Lower = more sensitive (bars rise higher '
+                                'at quiet volume)'))
 
-        # ----------------------------------------------------------- warna
-        frame, grid = self.make_frame('Warna')
+        frame, grid = self.make_frame(_('Colors'))
         content.pack_start(frame, False, False, 0)
         self.preset = Gtk.ComboBoxText()
         for name in CFG.PRESETS:
-            self.preset.append_text(name)
+            self.preset.append_text(_(name))
         self.preset.set_active(0)
         self.preset.connect('changed', self.on_preset)
-        self.add_row(grid, 'Preset', self.preset, None)
+        self.add_row(grid, _('Preset'), self.preset, None)
 
         self.color_bot = self.make_color_button(self.cfg['COLOR_BOTTOM'])
-        self.add_row(grid, 'Warna dasar', self.color_bot,
-                     'Warna bagian bawah batang')
+        self.add_row(grid, _('Base color'), self.color_bot,
+                     _('Color of the bottom of the bars'))
         self.color_top = self.make_color_button(self.cfg['COLOR_TOP'])
-        self.add_row(grid, 'Warna ujung', self.color_top,
-                     'Warna bagian atas batang')
+        self.add_row(grid, _('Tip color'), self.color_top,
+                     _('Color of the top of the bars'))
 
-        # --------------------------------------------------------- perilaku
-        frame, grid = self.make_frame('Perilaku')
+        frame, grid = self.make_frame(_('Language'))
+        content.pack_start(frame, False, False, 0)
+        self.lang_combo = Gtk.ComboBoxText()
+        for code, label in (('auto', _('Automatic (system)')),
+                            ('id', _('Indonesian')),
+                            ('en', _('English'))):
+            self.lang_combo.append(code, label)
+        current_lang = str(self.cfg.get('LANGUAGE', 'auto')).strip().lower()
+        if current_lang not in ('auto', 'id', 'en'):
+            current_lang = 'auto'
+        self.lang_combo.set_active_id(current_lang)
+        self.add_row(grid, _('Interface language'), self.lang_combo, None)
+        lang_hint = Gtk.Label(
+            label=_('Language changes take effect after restarting the '
+                    'apps.'))
+        lang_hint.get_style_context().add_class('dim')
+        lang_hint.set_xalign(0)
+        lang_hint.set_line_wrap(True)
+        grid.attach(lang_hint, 0, self._next_row(grid), 2, 1)
+
+        frame, grid = self.make_frame(_('Behavior'))
         content.pack_start(frame, False, False, 0)
         self.autostart_check = Gtk.CheckButton(
-            label='Jalankan otomatis saat login')
+            label=_('Start automatically at login'))
         self.autostart_check.set_active(
             os.path.isfile(autostart_path()) and
             'Hidden=true' not in open(autostart_path(),
@@ -406,32 +404,31 @@ class Settings(Gtk.Window):
         self._rowcount[grid] = 0
         grid.attach(self.autostart_check, 1, 0, 1, 1)
 
-        # --------------------------------------------------------- lanjutan
-        expander = Gtk.Expander(label='Lanjutan (rentang frekuensi)')
+        expander = Gtk.Expander(label=_('Advanced (frequency range)'))
         exp_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         exp_box.set_border_width(8)
         exp_grid = Gtk.Grid(column_spacing=12, row_spacing=8)
         exp_box.pack_start(exp_grid, False, False, 0)
         self._rowcount[exp_grid] = 0
-        self.add_slider(exp_grid, 'Frekuensi awal (Hz)', 'FREQ_MIN', 20, 1000,
-                        5, 0, 'Batas kiri spektrum')
-        self.add_slider(exp_grid, 'Frekuensi akhir (Hz)', 'FREQ_MAX', 1000,
-                        20000, 100, 0, 'Batas kanan spektrum')
+        self.add_slider(exp_grid, _('Start frequency (Hz)'), 'FREQ_MIN', 20,
+                        1000, 5, 0, _('Left edge of the spectrum'))
+        self.add_slider(exp_grid, _('End frequency (Hz)'), 'FREQ_MAX', 1000,
+                        20000, 100, 0, _('Right edge of the spectrum'))
         expander.add(exp_box)
         content.pack_start(expander, False, False, 0)
 
-        # ------------------------------------------------------------ aksi
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         actions.set_margin_top(4)
-        btn_default = Gtk.Button(label='Default')
+        btn_default = Gtk.Button(label=_('Default'))
         btn_default.connect('clicked', self.on_default)
-        btn_test = Gtk.Button(label='Putar contoh')
-        btn_test.set_tooltip_text('Putar nada contoh untuk melihat bar bergerak')
+        btn_test = Gtk.Button(label=_('Play sample'))
+        btn_test.set_tooltip_text(
+            _('Play a test tone to see the bars move'))
         btn_test.connect('clicked', lambda *_: play_sample())
-        btn_apply = Gtk.Button(label='Simpan & Terapkan')
+        btn_apply = Gtk.Button(label=_('Save & Apply'))
         btn_apply.get_style_context().add_class('suggested-action')
         btn_apply.connect('clicked', self.on_apply)
-        btn_close = Gtk.Button(label='Tutup')
+        btn_close = Gtk.Button(label=_('Close'))
         btn_close.connect('clicked', lambda *_: self.close())
 
         actions.pack_start(btn_default, False, False, 0)
@@ -443,7 +440,6 @@ class Settings(Gtk.Window):
 
         self.update_sensitivity()
 
-    # ------------------------------------------------------ mode & EQ DSP
     @staticmethod
     def _freq_label(freq):
         return ('%dk' % (freq // 1000)) if freq >= 1000 else str(freq)
@@ -463,15 +459,15 @@ class Settings(Gtk.Window):
     def on_eq_preset(self, combo):
         if self._updating_preset:
             return
-        name = combo.get_active_text()
-        if name not in CFG.EQ_PRESETS:
+        index = combo.get_active()
+        names = list(CFG.EQ_PRESETS)
+        if index < 0 or index >= len(names):
             return
-        gains = CFG.eq_preset(name)
+        gains = CFG.eq_preset(names[index])
         self._updating_preset = True
         try:
             for freq, gain in zip(CFG.EQ_BANDS, gains):
                 self.eq_scales[freq].set_value(gain)
-            # headroom otomatis untuk gain positif
             self.widgets['PREAMP'][2].set_value(-max(0.0, max(gains)))
         finally:
             self._updating_preset = False
@@ -507,11 +503,10 @@ class Settings(Gtk.Window):
         except Exception:
             pass
         if target:
-            self.target_label.set_text('Output: ' + target)
+            self.target_label.set_text(_('Output: ') + target)
         else:
-            self.target_label.set_text('Output: (belum terdeteksi)')
+            self.target_label.set_text(_('Output: (not detected yet)'))
 
-    # ------------------------------------------------------------- helpers
     def make_frame(self, title):
         frame = Gtk.Frame(label=title)
         frame.set_margin_top(2)
@@ -602,9 +597,9 @@ class Settings(Gtk.Window):
         running = eq_running()
         mode = self.cfg.get('MODE', 'visual')
         if running:
-            text = '● Berjalan' + (' · DSP' if mode == 'eq' else '')
+            text = _('● Running') + (' · DSP' if mode == 'eq' else '')
         else:
-            text = '● Mati'
+            text = _('● Off')
         self.status_label.set_markup(
             '<span foreground="%s">%s</span>'
             % ('#7CE38B' if running else '#FF6B6B', text))
@@ -624,9 +619,10 @@ class Settings(Gtk.Window):
         return False
 
     def on_preset(self, combo):
-        name = combo.get_active_text()
-        if name in CFG.PRESETS:
-            bot, top = CFG.PRESETS[name]
+        index = combo.get_active()
+        names = list(CFG.PRESETS)
+        if 0 <= index < len(names):
+            bot, top = CFG.PRESETS[names[index]]
             self.color_bot.set_rgba(self._rgba(bot))
             self.color_top.set_rgba(self._rgba(top))
 
@@ -685,6 +681,7 @@ class Settings(Gtk.Window):
                                            rgba_top.blue))
         cfg['MODE'] = 'eq' if self.mode_eq.get_active() else 'visual'
         cfg['EQ_VISUAL'] = 1 if self.eq_visual_check.get_active() else 0
+        cfg['LANGUAGE'] = self.lang_combo.get_active_id() or 'auto'
         cfg['PREAMP'] = self.widgets['PREAMP'][2].get_value()
         for freq in CFG.EQ_BANDS:
             cfg['EQ_GAIN_%d' % freq] = self.eq_scales[freq].get_value()
@@ -699,7 +696,6 @@ class Settings(Gtk.Window):
 
     def on_autostart(self, check):
         set_autostart(check.get_active())
-
 
 def main():
     win = Settings()
@@ -722,7 +718,6 @@ def main():
     GLib.timeout_add(250, _init_view)
     Gtk.main()
     return 0
-
 
 if __name__ == '__main__':
     sys.exit(main())

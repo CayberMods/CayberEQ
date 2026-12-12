@@ -1,220 +1,223 @@
-# CayberEQ — Panduan Mode Equalizer DSP
+# CayberEQ - DSP Equalizer Mode Guide
 
-Dokumen ini menjelaskan cara kerja mode **Equalizer DSP** pada CayberEQ:
-band yang dipakai, routing audio, volume, preset, dan cara mengatasi masalah.
-Untuk mode visualizer, lihat [README](../README.md).
+This document explains how the **Equalizer DSP** mode works in CayberEQ:
+the bands used, audio routing, volume handling, presets, and troubleshooting.
+For the visualizer mode, see the [README](../README.md).
 
 ---
 
-## Ringkasan
+## Overview
 
-CayberEQ punya dua mode:
+CayberEQ has two modes:
 
-| Mode | Mengubah suara? | Teknologi | Beban |
+| Mode | Changes audio? | Technology | Load |
 |---|---|---|---|
-| **Visualizer** | tidak | `parec` + FFT numpy + cairo | ±3–5% satu core |
-| **Equalizer DSP** | **ya** | PipeWire `libpipewire-module-filter-chain` | ±1–3% satu core |
+| **Visualizer** | no | `parec` + numpy FFT + cairo | ±3-5% of one core |
+| **Equalizer DSP** | **yes** | PipeWire `libpipewire-module-filter-chain` | ±1-3% of one core |
 
-Mode DSP membuat equalizer **sungguhan**: audio sistem benar-benar difilter,
-bukan sekadar tampilan. Cocok untuk menambah bass di speaker laptop, menyeimbangkan
-headphone, atau mengurangi mid yang terlalu tajam.
+DSP mode makes the equalizer **real**: system audio is actually filtered,
+not just displayed. It is great for adding bass to laptop speakers, balancing
+headphones, or cutting mids that are too harsh.
 
-> Mode DSP butuh **PipeWire**. Visualizer tetap jalan di PulseAudio murni,
-> tetapi filter-chain memerlukan PipeWire (Ubuntu 22.04+/Mint 21+ umumnya sudah).
+> DSP mode requires **PipeWire**. The visualizer still works on plain
+> PulseAudio, but the filter-chain needs PipeWire (Ubuntu 22.04+/Mint 21+
+> usually ship it).
 
 ---
 
-## 10 Band
+## 10 Bands
 
-| # | Frekuensi | Kegunaan umum |
+| # | Frequency | Typical use |
 |---|---|---|
-| 1 | 31 Hz | sub-bass / getaran rendah |
-| 2 | 62 Hz | bass dalam |
+| 1 | 31 Hz | sub-bass / low rumble |
+| 2 | 62 Hz | deep bass |
 | 3 | 125 Hz | bass / kick drum |
-| 4 | 250 Hz | rendah-mid, tubuh suara |
-| 5 | 500 Hz | mid, "kotak" |
-| 6 | 1 kHz | vokal, kejelasan |
-| 7 | 2 kHz | konsonan, serangan |
+| 4 | 250 Hz | low-mid, body of voices |
+| 5 | 500 Hz | mids, "boxiness" |
+| 6 | 1 kHz | vocals, clarity |
+| 7 | 2 kHz | consonants, attack |
 | 8 | 4 kHz | presence |
 | 9 | 8 kHz | treble / sibilance |
-| 10 | 16 kHz | udara / kilau |
+| 10 | 16 kHz | air / sparkle |
 
-Setiap band memakai `bq_peaking` dengan **Q = 1.4**, gain **−12 … +12 dB**.
-Sebelum band pertama ada **preamp** (`bq_highshelf` pada 0 Hz, Q 1.0) dengan
-rentang **−24 … 0 dB**.
+Each band uses `bq_peaking` with **Q = 1.4** and a gain range of
+**-12 … +12 dB**. Before the first band there is a **preamp**
+(`bq_highshelf` at 0 Hz, Q 1.0) with a range of **-24 … 0 dB**.
 
 ### Preamp & clipping
 
-Kalau Anda menaikkan beberapa band, sinyal bisa melebihi 0 dBFS dan pecah.
-Karena itu CayberEQ menyediakan preamp:
+If you boost several bands, the signal can exceed 0 dBFS and clip. That is why
+CayberEQ provides a preamp:
 
-- Saat memilih **preset**, preamp otomatis diset `-max(0, gain tertinggi)`.
-  Contoh: Bass Boost dengan gain tertinggi +6 dB → preamp −6 dB.
-- Anda tetap bisa menggeser preamp manual di Settings.
-- Tombol **Reset flat** menyetel semua gain dan preamp ke 0.
+- When you select a **preset**, the preamp is automatically set to
+  `-max(0, highest gain)`. Example: Bass Boost with a highest gain of +6 dB →
+  preamp -6 dB.
+- You can still move the preamp manually in Settings.
+- The **Reset flat** button sets all gains and the preamp to 0.
 
-Aturan praktis: jangan biarkan jumlah boost besar tanpa menurunkan preamp.
-Kalau suara pecah, turunkan preamp 3–6 dB lagi.
+Rule of thumb: never apply a large boost without lowering the preamp. If the
+sound clips, lower the preamp by another 3-6 dB.
 
 ---
 
-## Preset
+## Presets
 
 | Preset | Gain (31 Hz → 16 kHz, dB) |
 |---|---|
 | **Flat** | 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 |
 | **Bass Boost** | +6, +5, +4, +2, 0, 0, 0, 0, 0, 0 |
-| **Vocal** | −2, −1, 0, +2, +4, +4, +3, +1, 0, 0 |
+| **Vocal** | -2, -1, 0, +2, +4, +4, +3, +1, 0, 0 |
 | **Treble** | 0, 0, 0, 0, 0, +1, +2, +4, +5, +5 |
-| **V-Shape** | +5, +4, +2, 0, −2, −2, 0, +2, +4, +5 |
-| **Loudness** | +4, +3, +1, 0, −1, −1, 0, +1, +3, +4 |
+| **V-Shape** | +5, +4, +2, 0, -2, -2, 0, +2, +4, +5 |
+| **Loudness** | +4, +3, +1, 0, -1, -1, 0, +1, +3, +4 |
 
-Preset hanya mengisi slider; setelah digeser manual, combo berubah ke **Custom**.
+Presets only fill the sliders; after you move one manually, the combo switches
+to **Custom**.
 
 ---
 
-## Routing audio
+## Audio routing
 
-Saat mode DSP dinyalakan, CayberEQ melakukan ini secara otomatis:
+When DSP mode is enabled, CayberEQ does this automatically:
 
 ```
-aplikasi (musik, browser, game)
+apps (music, browser, games)
         │
         ▼
-  cayber_eq_sink          ← sink virtual, menjadi default sementara
+  cayber_eq_sink          ← virtual sink, becomes the temporary default
         │
         ▼
-  filter-chain (preamp + 10 band)
+  filter-chain (preamp + 10 bands)
         │
         ▼
-  cayber_eq_output        ← node playback (passive)
+  cayber_eq_output        ← playback node (passive)
         │
         ▼
-  sink hardware (speaker / headphone / HDMI / Bluetooth)
+  hardware sink (speaker / headphones / HDMI / Bluetooth)
 ```
 
-Detail teknis:
+Technical details:
 
-- Filter-chain dijalankan oleh **`cayber-eq-dsp.service`** (systemd user)
-  dengan `PIPEWIRE_CONFIG_DIR=~/.config/cayber-eq` dan
+- The filter-chain is run by **`cayber-eq-dsp.service`** (systemd user) with
+  `PIPEWIRE_CONFIG_DIR=~/.config/cayber-eq` and
   `pipewire -c filter-chain.conf`.
-- Config filter di-generate oleh **`cayber-eq-dsp`** dari `config.conf`:
-  - `~/.config/cayber-eq/filter-chain.conf` — konfigurasi lengkap
-  - `~/.config/cayber-eq/eq-target` — nama sink hardware tujuan
-- Node playback memakai `node.passive = true` dan `target.object` ke sink
-  hardware, sehingga routing tidak bergantung pada kebijakan default sesi.
-- Karena WirePlumber di banyak distro masih 0.4.x (tanpa *Smart Filters*),
-  CayberEQ memakai pendekatan **sink virtual + ganti default sink**. Ini
-  berfungsi di PipeWire 1.x dengan WirePlumber 0.4 maupun 0.5.
+- The filter config is generated by **`cayber-eq-dsp`** from `config.conf`:
+  - `~/.config/cayber-eq/filter-chain.conf` - full configuration
+  - `~/.config/cayber-eq/eq-target` - target hardware sink name
+- The playback node uses `node.passive = true` and `target.object` pointing to
+  the hardware sink, so routing does not depend on the session's default policy.
+- Because WirePlumber on many distros is still 0.4.x (no *Smart Filters*),
+  CayberEQ uses the **virtual sink + default sink switch** approach. This works
+  on PipeWire 1.x with WirePlumber 0.4 and 0.5.
 
-### Kenapa default sink diganti?
+### Why switch the default sink?
 
-Supaya aplikasi baru otomatis masuk ke EQ tanpa perlu dipindah manual. Saat
-DSP dimatikan, default sink dikembalikan ke hardware.
+So that new apps automatically go through the EQ without being moved manually.
+When DSP is turned off, the default sink is restored to the hardware.
 
 ---
 
 ## Volume & mute
 
-Supaya volume tidak turun dua kali (sink virtual × hardware):
+So that volume is not attenuated twice (virtual sink × hardware):
 
-1. Saat ON, CayberEQ menyimpan volume/mute hardware ke
+1. When ON, CayberEQ saves the hardware volume/mute to
    `~/.config/cayber-eq/eq-saved`.
-2. Hardware diset **100%** dan unmute.
-3. Volume/mute asli dipindah ke `cayber_eq_sink`.
-4. Saat OFF, volume/mute dipulihkan ke hardware dan `eq-saved` dihapus.
+2. The hardware is set to **100%** and unmuted.
+3. The original volume/mute is moved to `cayber_eq_sink`.
+4. When OFF, volume/mute is restored to the hardware and `eq-saved` is removed.
 
-Kalau terjadi hal aneh (mis. volume nyangkut), matikan lalu nyalakan lagi —
-proses ini mengulang penyimpanan/pemulihan dengan bersih.
-
----
-
-## Output berubah (HDMI / Bluetooth / headphone)
-
-Sink hardware tujuan disimpan di `eq-target`. Kalau Anda menyambungkan perangkat
-baru atau mengganti profil output:
-
-- Klik **Deteksi ulang output** di Settings, **atau**
-- Toggle CayberEQ OFF lalu ON.
-
-Keduanya akan menghapus target lama, memilih sink hardware aktif, menulis ulang
-`filter-chain.conf`, dan me-restart layanan DSP. Stream yang sedang diputar
-dipindahkan ke sink yang benar.
+If something odd happens (e.g. volume gets stuck), turn it off and on again -
+this repeats the save/restore cycle cleanly.
 
 ---
 
-## File & perintah
+## Output changes (HDMI / Bluetooth / headphones)
 
-| Path / perintah | Fungsi |
+The target hardware sink is stored in `eq-target`. If you connect a new device
+or switch the output profile:
+
+- Click **Redetect output** in Settings, **or**
+- Toggle CayberEQ OFF then ON.
+
+Both actions clear the old target, pick the active hardware sink, rewrite
+`filter-chain.conf`, and restart the DSP service. Streams that are playing are
+moved to the correct sink.
+
+---
+
+## Files & commands
+
+| Path / command | Purpose |
 |---|---|
-| `~/.config/cayber-eq/config.conf` | sumber kebenaran (mode, preamp, gain) |
-| `~/.config/cayber-eq/filter-chain.conf` | di-generate otomatis, jangan edit manual |
-| `~/.config/cayber-eq/eq-target` | sink hardware tujuan |
-| `~/.config/cayber-eq/eq-saved` | volume/mute tersimpan selama DSP ON |
-| `~/.config/systemd/user/cayber-eq-dsp.service` | layanan filter-chain |
-| `cayber-eq-dsp generate` | tulis ulang filter-chain + deteksi target |
-| `cayber-eq-dsp target` | cetak target saat ini |
-| `cayber-eq-dsp reset-target` | lupakan target (deteksi ulang) |
-| `cayber-eq-dsp restore` | kembalikan default sink ke hardware |
-| `cayber-eq-toggle restart` | terapkan config / mode baru |
+| `~/.config/cayber-eq/config.conf` | source of truth (mode, preamp, gain) |
+| `~/.config/cayber-eq/filter-chain.conf` | generated automatically, do not edit by hand |
+| `~/.config/cayber-eq/eq-target` | target hardware sink |
+| `~/.config/cayber-eq/eq-saved` | volume/mute saved while DSP is ON |
+| `~/.config/systemd/user/cayber-eq-dsp.service` | filter-chain service |
+| `cayber-eq-dsp generate` | rewrite the filter-chain + detect the target |
+| `cayber-eq-dsp target` | print the current target |
+| `cayber-eq-dsp reset-target` | forget the target (redetect) |
+| `cayber-eq-dsp restore` | restore the default sink to hardware |
+| `cayber-eq-toggle restart` | apply the config / new mode |
 
 ---
 
 ## Troubleshooting
 
-### DSP ON tapi tidak ada suara
+### DSP ON but there is no sound
 
 ```bash
 systemctl --user status cayber-eq-dsp.service
 journalctl --user -u cayber-eq-dsp.service -b --no-pager | tail -40
-pactl get-default-sink        # harus cayber_eq_sink saat DSP ON
-pactl list short sinks        # cayber_eq_sink harus muncul
+pactl get-default-sink        # should be cayber_eq_sink while DSP is ON
+pactl list short sinks        # cayber_eq_sink should appear
 ~/.local/bin/cayber-eq-toggle off && ~/.local/bin/cayber-eq-toggle on
 ```
 
-Penyebab umum:
+Common causes:
 
-- **Bukan PipeWire** → filter-chain tidak bisa jalan. Pasang/aktifkan PipeWire.
-- **Target salah** → klik **Deteksi ulang output**.
-- **Service gagal start** → cek log; biasanya config filter-chain invalid
-  (jarang, karena di-generate).
+- **Not PipeWire** → the filter-chain cannot run. Install/enable PipeWire.
+- **Wrong target** → click **Redetect output**.
+- **Service failed to start** → check the log; usually the filter-chain config
+  is invalid (rare, since it is generated).
 
-### Suara pecah / clipping
+### Crackling / clipping
 
-Turunkan **Preamp** 3–6 dB, atau **Reset flat**. Boost bass besar memang butuh
-headroom.
+Lower **Preamp** by 3-6 dB, or use **Reset flat**. A large bass boost really
+does need headroom.
 
-### Volume terasa aneh setelah OFF
+### Volume feels odd after OFF
 
-Toggle OFF/ON sekali lagi. Bila masih, set volume manual:
+Toggle OFF/ON once more. If it persists, set the volume manually:
 
 ```bash
 pactl set-sink-volume @DEFAULT_SINK@ 60%
 ```
 
-### Default sink tertinggal di `cayber_eq_sink` padahal DSP mati
+### Default sink stuck on `cayber_eq_sink` while DSP is off
 
 ```bash
 ~/.local/bin/cayber-eq-dsp restore
-# atau
+# or
 pactl set-default-sink "$(cat ~/.config/cayber-eq/eq-target)"
 ```
 
-### Ganti perangkat tapi EQ tetap di perangkat lama
+### Switched devices but the EQ stays on the old one
 
-Klik **Deteksi ulang output** di Settings atau toggle OFF/ON.
+Click **Redetect output** in Settings or toggle OFF/ON.
 
 ---
 
-## Kompatibilitas
+## Compatibility
 
-| Lingkungan | Status |
+| Environment | Status |
 |---|---|
-| PipeWire 1.x + WirePlumber 0.4.x | ✅ diuji (pendekatan virtual sink) |
-| PipeWire 1.x + WirePlumber 0.5.x | ✅ (tanpa bergantung Smart Filters) |
-| PulseAudio murni | ⚠️ visualizer OK, DSP tidak |
-| Wayland | ⚠️ visualizer jalan, posisi window tidak menempel |
-| X11 (XFCE) | ✅ didukung penuh |
+| PipeWire 1.x + WirePlumber 0.4.x | tested (virtual sink approach) |
+| PipeWire 1.x + WirePlumber 0.5.x | (no dependency on Smart Filters) |
+| Plain PulseAudio | visualizer OK, no DSP |
+| Wayland | visualizer runs, window positioning does not stick |
+| X11 (XFCE) | fully supported |
 
-Dikembangkan dan diuji oleh **CayberMods** di laptop Intel Cherry Trail
-(Celeron N3060, 3.8 GB RAM) dengan PipeWire 1.0.5 dan WirePlumber 0.4.17.
+Developed and tested by **CayberMods** on an Intel Cherry Trail laptop
+(Celeron N3060, 3.8 GB RAM) with PipeWire 1.0.5 and WirePlumber 0.4.17.

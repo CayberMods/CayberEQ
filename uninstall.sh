@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-#
-#  CayberEQ - uninstaller
-#
-#  Pemakaian:
-#     ./uninstall.sh             # hapus program, config tetap disimpan
-#     ./uninstall.sh --purge     # hapus semuanya termasuk config
-#     ./uninstall.sh --yes       # tanpa konfirmasi
-#
 set -euo pipefail
 
 BIN_DIR="$HOME/.local/bin"
@@ -22,12 +14,24 @@ DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
 
 PURGE=0
 ASSUME_YES=0
+
+usage() {
+    cat <<EOF
+CayberEQ uninstaller
+
+  ./uninstall.sh           remove the app, keep profiles & config
+  ./uninstall.sh --purge   also remove profiles & config
+  ./uninstall.sh --yes     skip confirmation
+  ./uninstall.sh --help    show this help
+EOF
+}
+
 for arg in "$@"; do
     case "$arg" in
         --purge) PURGE=1 ;;
         -y|--yes) ASSUME_YES=1 ;;
         -h|--help)
-            sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^#  \{0,1\}//'
+            usage
             exit 0 ;;
     esac
 done
@@ -41,12 +45,12 @@ ask() {
 }
 
 echo "CayberEQ - uninstall"
-ask "Hapus CayberEQ dari sistem?" || { echo "Dibatalkan."; exit 0; }
+ask "Remove CayberEQ from the system?" || { echo "Cancelled."; exit 0; }
 
-echo "  - menghentikan proses"
+echo "  - stopping processes"
 pkill -f '^python3 .*/cayber-eq$' 2>/dev/null || true
 
-echo "  - mengembalikan output audio & menghentikan DSP"
+echo "  - restoring audio output & stopping DSP"
 if [ -x "$BIN_DIR/cayber-eq-dsp" ]; then
     "$BIN_DIR/cayber-eq-dsp" restore >/dev/null 2>&1 || true
 elif [ "$(pactl get-default-sink 2>/dev/null)" = "$EQ_SINK" ]; then
@@ -59,7 +63,7 @@ fi
 [ -f "$HOME/.cache/cayber-eq/dsp.pid" ] && \
     kill "$(cat "$HOME/.cache/cayber-eq/dsp.pid" 2>/dev/null)" >/dev/null 2>&1 || true
 
-echo "  - menghapus file program"
+echo "  - removing program files"
 rm -f  "$BIN_DIR/cayber-eq" \
        "$BIN_DIR/cayber-eq-toggle" \
        "$BIN_DIR/cayber-eq-settings" \
@@ -70,24 +74,23 @@ if command -v systemctl >/dev/null 2>&1; then
 fi
 rm -rf "$LIB_DIR"
 
-echo "  - menghapus ikon & menu aplikasi"
+echo "  - removing icons & application menu"
 rm -f "$ICON_DIR/cayber-eq-on.png" "$ICON_DIR/cayber-eq-off.png" \
       "$ICON_DIR/cayber-eq-settings.png"
 rm -f "$APPS_DIR/cayber-eq-settings.desktop"
 
-echo "  - menghapus autostart & tombol desktop"
+echo "  - removing autostart & desktop button"
 rm -f "$AUTOSTART_DIR/cayber-eq.desktop"
 rm -f "$DESKTOP_DIR/CayberEQ.desktop" "$DESKTOP_DIR/CayberEQ Settings.desktop"
 
-# file DSP yang di-generate selalu dihapus (bukan config pilihan user)
 rm -f "$CFG_DIR/filter-chain.conf" "$CFG_DIR/eq-target" "$CFG_DIR/eq-saved"
 
 if [ "$PURGE" = 1 ]; then
-    echo "  - menghapus config & cache"
+    echo "  - removing config & cache"
     rm -rf "$CFG_DIR" "$HOME/.cache/cayber-eq"
 else
-    echo "  - config disimpan di $CFG_DIR (pakai --purge untuk menghapus)"
+    echo "  - config kept in $CFG_DIR (use --purge to remove it)"
 fi
 
 xfdesktop --reload >/dev/null 2>&1 || true
-echo "Selesai. Terima kasih sudah memakai CayberEQ!"
+echo "Done. Thanks for using CayberEQ!"
