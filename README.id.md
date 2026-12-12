@@ -400,19 +400,6 @@ file program dan config DSP yang di-generate.
 - [docs/EQUALIZER.md](docs/EQUALIZER.md) - versi bahasa Inggris.
 - [README.md](README.md) - versi bahasa Inggris.
 
-## Regenerate screenshot
-
-```bash
-./tools/capture-screenshots.sh
-```
-
-Menghasilkan `screenshots/banner.png`, `social-preview.png`, `desktop.png`,
-`settings.png`, `settings-id.png`, dan `preview.gif`. Butuh `imagemagick`,
-`wmctrl`, `xdpyinfo`, `paplay`.
-
-`social-preview.png` (1280×640) dipakai untuk **GitHub → Settings → Social
-preview**.
-
 ## Lisensi
 
 MIT © [CayberMods](https://github.com/CayberMods)
